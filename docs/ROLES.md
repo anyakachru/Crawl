@@ -10,26 +10,26 @@
 
 | Role | Student |
 |------|---------|
-| Coordinator | [Full name] |
-| Product Owner | [Full name] |
+| Coordinator | Kamron Williams |
+| Product Owner | Amrita Sundaram |
 
 ## Milestone 2 (M2)
 
 | Role | Student |
 |------|---------|
-| Coordinator | [Full name] |
-| Product Owner | [Full name] |
+| Coordinator | Nishka Shah |
+| Product Owner | Kamron Williams |
 
 ## Milestone 3 (M3)
 
 | Role | Student |
 |------|---------|
-| Coordinator | [Full name] |
-| Product Owner | [Full name] |
+| Coordinator | Amrita Sundaram |
+| Product Owner | Nishka Shah |
 
 ## Milestone 4 (M4)
 
 | Role | Student |
 |------|---------|
-| Coordinator | [Full name] |
-| Product Owner | [Full name] |
+| Coordinator | Anya Kachru |
+| Product Owner | Arnav Garg |

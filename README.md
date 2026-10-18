@@ -1,6 +1,6 @@
 <img src="./docs/assets/icon/icon.png" alt="[App Name] icon" width="96">
 
-# [App Name]
+# Crawl
 
 [One or two sentences: what the app does and for whom.]
 
@@ -12,9 +12,11 @@
 
 | Name | Wisc Email |
 |------|------------|
-| [Full name] | [netid]@wisc.edu |
-| [Full name] | [netid]@wisc.edu |
-| [Full name] | [netid]@wisc.edu |
+| Anya Kachru | Kachru@wisc.edu |
+| Nishka Shah | njshah4@wisc.edu |
+| Amrita Sundaram | asundaram8@wisc.edu |
+| Kamron Caden Williams | kcwilliams9@wisc.edu |
+| Arnav Garg | garg54@wisc.edu |
 
 **Milestone roles:** [docs/ROLES.md](./docs/ROLES.md)
 

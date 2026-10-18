@@ -35,3 +35,4 @@ Refer to criteria by ID; do not restate them here. Every must-have criterion nee
 ## Known Issues
 
 [Link to open GitLab issues labeled `bug`, or list them briefly with their AC IDs.]
+ 

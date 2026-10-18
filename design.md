@@ -71,9 +71,16 @@ Also export a **512 × 512 px, 32-bit PNG** of the icon as `docs/assets/icon/ico
 
 **Data model:**
 
+For Milestone 1, data is provided in-memory using static Kotlin data structures defined in `code/app/src/main/java/com/example/crawl/data/MockData.kt`.
+
 | Entity | Key Fields | Source | Stored In |
-|--------|------------|--------|-----------|
-| [e.g., `Task`] | [e.g., id, title, createdAt] | [e.g., user input] | [e.g., Room] |
+|---|---|---|---|
+| `Bar` | `id`, `name`, `address`, `rating`, `deal`, `crowdLevel`, `imageRes` | Static Mock Object | `MockData.kt` |
+| `Crawl` | `id`, `title`, `stopBarIds`, `estimatedDuration`, `estimatedCost` | Static Mock Object | `MockData.kt` |
+| `User` | `id`, `name`, `email`, `favoriteBarIds`, `savedCrawlIds` | Static Mock Object | `MockData.kt` |
+| `CrowdReport` | `barId`, `waitMinutes`, `density` | Static Mock Object | `MockData.kt` |
+
+---
 
 **External APIs:**
 
@@ -84,15 +91,14 @@ Also export a **512 × 512 px, 32-bit PNG** of the icon as `docs/assets/icon/ico
 ## 5. Tech Stack
 
 Libraries and frameworks the app uses. Development tools, language, and SDK versions are listed in the [README](./README.md#setup).
-
 | Purpose | Technology |
-|---------|------------|
-| UI | [e.g., Jetpack Compose with Material 3; or Flutter widgets] |
-| Navigation | [e.g., Navigation Compose; or go_router] |
-| State | [e.g., ViewModel, StateFlow] |
-| Local storage | [e.g., Room, DataStore] |
-| Networking | [e.g., Retrofit] |
-| Other SDKs | [e.g., Google Maps SDK, CameraX] |
+|---|---|
+| UI Framework | Jetpack Compose with Material 3 |
+| Navigation Architecture | Navigation Compose (`androidx.navigation:navigation-compose`) |
+| State Management | Jetpack Compose `remember` & `mutableStateOf` |
+| Mock Data Storage | In-Memory Kotlin Data Classes (`MockData.kt`) |
+| Build Tool & Language | Gradle (Kotlin DSL), Kotlin 2.x |
+| Target Platform | Android (API Level 26 / Android 8.0 or higher) |
 
 ## 6. Design Decisions
 

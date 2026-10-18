@@ -1,0 +1,208 @@
+package com.crawl.app.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.crawl.app.data.Bar
+import com.crawl.app.data.CrowdLevel
+
+/*
+ * Small reusable pieces for showing a bar. Used by Home and Browse, and
+ * anyone else is welcome to reuse them (Map preview card, Profile favorites).
+ */
+
+/** Fixed traffic-light colors so crowd level reads the same in light & dark mode. */
+fun crowdColor(level: CrowdLevel): Color = when (level) {
+    CrowdLevel.LOW -> Color(0xFF2E7D32)
+    CrowdLevel.MEDIUM -> Color(0xFFF9A825)
+    CrowdLevel.HIGH -> Color(0xFFC62828)
+}
+
+fun priceString(level: Int): String = "$".repeat(level.coerceIn(1, 3))
+
+@Composable
+fun CrowdBadge(level: CrowdLevel, waitMinutes: Int, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(crowdColor(level))
+        )
+        Spacer(Modifier.width(6.dp))
+        val wait = if (waitMinutes <= 0) "No line" else "~$waitMinutes min"
+        Text(
+            text = "${level.label} · $wait",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+fun RatingRow(rating: Double, reviewCount: Int, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = Icons.Filled.Star,
+            contentDescription = null,
+            tint = Color(0xFFFFB300),
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(2.dp))
+        Text(
+            text = "%.1f (%d)".format(rating, reviewCount),
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
+}
+
+/**
+ * Placeholder "photo" until we have real images: a tinted box with the
+ * bar's initial. Swap for an AsyncImage (Coil) once imageUrls are real.
+ */
+@Composable
+fun BarImagePlaceholder(bar: Bar, modifier: Modifier = Modifier, height: Dp = 120.dp) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = bar.name.first().toString(),
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+    }
+}
+
+/** Compact card for horizontal carousels (Home "Featured Bars"). */
+@Composable
+fun FeaturedBarCard(bar: Bar, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier
+            .width(200.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        BarImagePlaceholder(bar, height = 110.dp)
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = bar.name,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            RatingRow(bar.rating, bar.reviewCount)
+            CrowdBadge(bar.crowdLevel, bar.waitMinutes)
+        }
+    }
+}
+
+/** Full-width card for vertical lists (Browse). */
+@Composable
+fun BarListCard(
+    bar: Bar,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    topDeal: String? = null,
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = bar.name.first().toString(),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = bar.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = priceString(bar.priceLevel),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                RatingRow(bar.rating, bar.reviewCount)
+                Text(
+                    text = bar.categories.joinToString(" · ") { it.label },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                CrowdBadge(bar.crowdLevel, bar.waitMinutes)
+                if (topDeal != null) {
+                    Text(
+                        text = "🔥 $topDeal",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}

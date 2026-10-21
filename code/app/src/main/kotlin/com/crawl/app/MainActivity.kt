@@ -40,6 +40,7 @@ import androidx.navigation.navArgument
 import com.crawl.app.data.MockData
 import com.crawl.app.ui.screens.BrowseScreen
 import com.crawl.app.ui.screens.HomeScreen
+import com.crawl.app.ui.screens.ProfileScreen
 
 /*
  * MainActivity — app entry point, NavHost, and bottom navigation (AC-01, AC-02).
@@ -202,9 +203,13 @@ private fun CrawlNavHost(navController: NavHostController, modifier: Modifier = 
 
         composable(Routes.PROFILE) {
             // TODO (Nishka): replace with ProfileScreen(onBarClick = openBar, ...)
-            PlaceholderScreen(
-                title = "Profile",
-                note = "Nishka — AC-12\n${MockData.currentUser.displayName}",
+            ProfileScreen(
+                onSavedCrawlClick = { crawlId ->
+                    // navigation can be connected later
+                },
+                onFavoriteBarClick = { barId ->
+                    // navigation can be connected later
+                }
             )
         }
 

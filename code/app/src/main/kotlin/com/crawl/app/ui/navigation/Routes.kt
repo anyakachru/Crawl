@@ -1,0 +1,19 @@
+package com.crawl.app.ui.navigation
+
+object Routes {
+    const val HOME = "home"
+    const val BROWSE = "browse"
+    const val MAP = "map"
+    const val CRAWL_PLANNER = "crawl_planner"
+    const val PROFILE = "profile"
+    const val BAR_DETAILS = "bar_details"
+    const val CRAWL_SUMMARY = "crawl_summary"
+
+    const val ARG_BAR_ID = "barId"
+    const val ARG_CRAWL_ID = "crawlId"
+
+    fun barDetails(barId: String) = "$BAR_DETAILS/$barId"
+    fun crawlSummary(crawlId: String) = "$CRAWL_SUMMARY/$crawlId"
+    fun crawlPlanner(crawlId: String? = null) =
+        if (crawlId == null) CRAWL_PLANNER else "$CRAWL_PLANNER?$ARG_CRAWL_ID=$crawlId"
+}

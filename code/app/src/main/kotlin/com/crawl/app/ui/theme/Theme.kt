@@ -19,7 +19,7 @@ private val CustomDarkColorScheme = darkColorScheme(
 )
 
 @Composable
-fun AppTheme(
+fun CrawlTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(

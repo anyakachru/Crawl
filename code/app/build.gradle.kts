@@ -1,7 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.kotlin.compose) // Added: Required for Jetpack Compose compiler
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
@@ -25,10 +24,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true // Enables Jetpack Compose support
     }
@@ -38,6 +33,12 @@ dependencies {
     // Core AndroidX
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+
+    // Material icons used throughout the UI
+    implementation("androidx.compose.material:material-icons-extended")
+
+    // Navigation for Compose
+    implementation("androidx.navigation:navigation-compose:2.10.2")
 
     // Jetpack Compose BOM & UI Libraries
     implementation(platform(libs.androidx.compose.bom))
@@ -61,3 +62,4 @@ dependencies {
     // Debugging Tools
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+}

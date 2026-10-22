@@ -147,7 +147,7 @@ fun SummaryStopRow(title: String, subtitle: String, isDone: Boolean) {
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDone) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceOutline
+            containerColor = if (isDone) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant
         )
     ) {
         Row(

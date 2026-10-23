@@ -1,7 +1,6 @@
 package com.crawl.app.ui.theme
 
-import android.compose.ui.graphics.Color
-
+import androidx.compose.ui.graphics.Color
 // Color Palette
 // Palette Definitions
 val DarkEspresso = Color(0xFF161413)

@@ -10,7 +10,7 @@
 
 | Role | Student |
 |------|---------|
-| Coordinator | Kamron Williams |
+| Coordinator | Arnav Garg |
 | Product Owner | Amrita Sundaram |
 
 ## Milestone 2 (M2)

@@ -7,13 +7,12 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
-import com.crawl.app.ui.screens.BarDetailsScreen
 import com.crawl.app.ui.screens.BrowseScreen
-import com.crawl.app.ui.screens.CrawlPlannerScreen
-import com.crawl.app.ui.screens.CrawlSummaryScreen
+import com.example.crawl.ui.screens.CrawlPlannerScreen
+import com.example.crawl.ui.screens.CrawlSummaryScreen
 import com.crawl.app.ui.screens.HomeScreen
-import com.crawl.app.ui.screens.MapScreen
 import com.crawl.app.ui.screens.ProfileScreen
+import androidx.compose.material3.Text
 
 @Composable
 fun CrawlNavHost(
@@ -42,7 +41,8 @@ fun CrawlNavHost(
 
         composable(Routes.MAP) {
             // TODO (Kamron): replace with MapScreen(onBarClick = openBar)
-            MapScreen(onBarClick = openBar)
+            Text("Map screen coming soon")
+
         }
 
         composable(
@@ -58,8 +58,11 @@ fun CrawlNavHost(
             val crawlId = entry.arguments?.getString(Routes.ARG_CRAWL_ID)
             // TODO (Anya): replace with CrawlPlannerScreen(crawlId = crawlId, ...)
             CrawlPlannerScreen(
-                crawlId = crawlId,
-                onViewSummaryClick = { id -> navController.navigate(Routes.crawlSummary(id)) }
+                onViewSummaryClicked = {
+                    navController.navigate(
+                        Routes.crawlSummary(crawlId ?: "current")
+                    )
+                }
             )
         }
 
@@ -76,21 +79,20 @@ fun CrawlNavHost(
         ) { entry ->
             val barId = entry.arguments?.getString(Routes.ARG_BAR_ID).orEmpty()
             // TODO (Kamron): replace with BarDetailsScreen(barId = barId, onBack = { navController.popBackStack() })
-            BarDetailsScreen(
-                barId = barId,
-                onBack = { navController.popBackStack() }
-            )
+
+                Text("Bar details for $barId coming soon")
+
         }
 
         composable(
             route = "${Routes.CRAWL_SUMMARY}/{${Routes.ARG_CRAWL_ID}}",
             arguments = listOf(navArgument(Routes.ARG_CRAWL_ID) { type = NavType.StringType }),
         ) { entry ->
-            val crawlId = entry.arguments?.getString(Routes.ARG_CRAWL_ID).orEmpty()
             // TODO (Anya): replace with CrawlSummaryScreen(crawlId = crawlId, onBack = { navController.popBackStack() })
             CrawlSummaryScreen(
-                crawlId = crawlId,
-                onBack = { navController.popBackStack() }
+                onBackToPlannerClicked = {
+                    navController.popBackStack()
+                }
             )
         }
     }

@@ -1,5 +1,9 @@
 package com.crawl.app.ui.screens
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -26,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Groups
@@ -62,9 +67,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.crawl.app.data.Bar
 import com.crawl.app.data.BarPhoto
 import com.crawl.app.data.CrowdLevel
@@ -85,6 +93,7 @@ import kotlinx.coroutines.launch
  * Everything about one bar: photo carousel, address/hours, crowd level,
  * deals, popular drinks, and reviews, plus the main actions:
  *   - Add to Crawl
+ *   - Directions (opens Google Maps walking directions)
  *   - Report Crowd (Low / Medium / High dialog)
  *   - Heart in the top bar to favorite / un-favorite
  *
@@ -97,6 +106,7 @@ import kotlinx.coroutines.launch
 fun BarDetailsScreen(
     bar: Bar,
     isFavorite: Boolean,
+    photoUrls: List<String>,
     onBack: () -> Unit,
     onToggleFavorite: () -> Unit,
     onReportCrowd: (CrowdLevel) -> Unit,
@@ -110,6 +120,7 @@ fun BarDetailsScreen(
     var showCrowdDialog by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     // CrawlApp's outer Scaffold already pads for the status bar and bottom
     // nav, so this inner Scaffold and top bar shouldn't add that space again.
@@ -146,7 +157,7 @@ fun BarDetailsScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item {
-                PhotoCarousel(bar = bar, communityPhotos = communityPhotos)
+                PhotoCarousel(bar = bar, photoUrls = photoUrls, communityPhotos = communityPhotos)
             }
 
             item {
@@ -165,6 +176,7 @@ fun BarDetailsScreen(
                             if (result == SnackbarResult.ActionPerformed) onOpenPlanner()
                         }
                     },
+                    onDirections = { openWalkingDirections(context, bar) },
                     onReportCrowd = { showCrowdDialog = true },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
@@ -226,30 +238,47 @@ fun BarDetailsScreen(
 // ---------------------------------------------------------------------------
 
 /**
- * Swipeable photos at the top: one placeholder per community photo caption.
+ * Swipeable photos at the top. Uses real photo URLs when we have them
+ * (Google Places); otherwise shows one placeholder per community photo caption.
  */
 @Composable
-private fun PhotoCarousel(bar: Bar, communityPhotos: List<BarPhoto>) {
-    val pageCount = communityPhotos.size.coerceAtLeast(1)
+private fun PhotoCarousel(bar: Bar, photoUrls: List<String>, communityPhotos: List<BarPhoto>) {
+    val pageCount = when {
+        photoUrls.isNotEmpty() -> photoUrls.size
+        communityPhotos.isNotEmpty() -> communityPhotos.size
+        else -> 1
+    }
     val pagerState = rememberPagerState { pageCount }
 
     Box {
         HorizontalPager(state = pagerState) { page ->
-            Box {
-                BarImagePlaceholder(bar = bar, height = CAROUSEL_HEIGHT)
-                val caption = communityPhotos.getOrNull(page)?.caption
-                if (caption != null) {
-                    Text(
-                        text = caption,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White,
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(12.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.Black.copy(alpha = 0.5f))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
+            if (photoUrls.isNotEmpty()) {
+                AsyncImage(
+                    model = photoUrls[page],
+                    contentDescription = "Photo ${page + 1} of ${bar.name}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(CAROUSEL_HEIGHT)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                )
+            } else {
+                Box {
+                    BarImagePlaceholder(bar = bar, height = CAROUSEL_HEIGHT)
+                    val caption = communityPhotos.getOrNull(page)?.caption
+                    if (caption != null) {
+                        Text(
+                            text = caption,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White,
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(12.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color.Black.copy(alpha = 0.5f))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
                 }
             }
         }
@@ -313,6 +342,7 @@ private fun TitleSection(bar: Bar, modifier: Modifier = Modifier) {
 @Composable
 private fun ActionButtons(
     onAddToCrawl: () -> Unit,
+    onDirections: () -> Unit,
     onReportCrowd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -322,11 +352,34 @@ private fun ActionButtons(
             Spacer(Modifier.width(8.dp))
             Text("Add to Crawl", fontWeight = FontWeight.SemiBold)
         }
-        OutlinedButton(onClick = onReportCrowd, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Filled.Groups, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text("Report Crowd")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onDirections, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.Directions, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Directions")
+            }
+            OutlinedButton(onClick = onReportCrowd, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.Groups, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Report Crowd")
+            }
         }
+    }
+}
+
+/**
+ * Opens walking directions in the Google Maps app (or the browser if Maps
+ * isn't installed). This uses a plain link, so it works without an API key.
+ */
+private fun openWalkingDirections(context: Context, bar: Bar) {
+    val destination = Uri.encode("${bar.name}, ${bar.address}")
+    val uri = Uri.parse(
+        "https://www.google.com/maps/dir/?api=1&destination=$destination&travelmode=walking"
+    )
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+    } catch (e: ActivityNotFoundException) {
+        // No app can open links (very unlikely). Nothing else we can do.
     }
 }
 
@@ -549,6 +602,7 @@ private fun BarDetailsScreenPreview() {
         BarDetailsScreen(
             bar = MockData.bars.first(),
             isFavorite = true,
+            photoUrls = emptyList(),
             onBack = {},
             onToggleFavorite = {},
             onReportCrowd = {},

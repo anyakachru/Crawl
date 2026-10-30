@@ -3,8 +3,10 @@ package com.crawl.app.data
 import android.content.Context
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.places.api.Places
+import com.google.android.libraries.places.api.model.PhotoMetadata
 import com.google.android.libraries.places.api.model.Place
 import com.google.android.libraries.places.api.model.RectangularBounds
+import com.google.android.libraries.places.api.net.FetchResolvedPhotoUriRequest
 import com.google.android.libraries.places.api.net.PlacesClient
 import com.google.android.libraries.places.api.net.SearchByTextRequest
 import kotlinx.coroutines.tasks.await
@@ -12,18 +14,23 @@ import java.time.LocalDate
 
 /* Generated with the assistance of Claude Code */
 /*
- * PlacesBarSource.kt  (AC-16)
+ * PlacesBarSource.kt  (AC-16, AC-18)
  *
  * Loads real Madison bars from the Google Places API (New).
  *
- * Google gives us the name, address, location, rating, price, and hours.
- * It does NOT know about crowd levels, deals, or popular drinks, so
+ * Google gives us the name, address, location, rating, price, hours, and
+ * photos. It does NOT know about crowd levels, deals, or popular drinks, so
  * for any bar that also exists in MockData we copy those over and reuse the
  * mock id. That way the bar's deals, reviews, and favorites still line up.
  */
 class PlacesBarSource(context: Context, apiKey: String) : BarSource {
 
     private val client: PlacesClient
+
+    // Photo info from the last search, keyed by our bar id. We only turn
+    // these into real image URLs when someone opens a bar's details page,
+    // so we don't pay for photos nobody looks at.
+    private val photosByBarId = mutableMapOf<String, List<PhotoMetadata>>()
 
     init {
         if (!Places.isInitialized()) {
@@ -40,7 +47,23 @@ class PlacesBarSource(context: Context, apiKey: String) : BarSource {
             .build()
 
         val places = client.searchByText(request).await().places
-        return places.mapNotNull { place -> place.toBar() }
+
+        photosByBarId.clear()
+        return places.mapNotNull { place ->
+            val bar = place.toBar() ?: return@mapNotNull null
+            photosByBarId[bar.id] = place.photoMetadatas.orEmpty()
+            bar
+        }
+    }
+
+    override suspend fun loadPhotoUrls(barId: String): List<String> {
+        val photos = photosByBarId[barId].orEmpty().take(MAX_PHOTOS)
+        return photos.mapNotNull { photo ->
+            val request = FetchResolvedPhotoUriRequest.builder(photo)
+                .setMaxWidth(1000)
+                .build()
+            client.fetchResolvedPhotoUri(request).await().uri?.toString()
+        }
     }
 
     /** Turns a Google Place into our Bar model. Returns null if it has no location. */
@@ -93,6 +116,8 @@ class PlacesBarSource(context: Context, apiKey: String) : BarSource {
     }
 
     companion object {
+        private const val MAX_PHOTOS = 5
+
         private val PLACE_FIELDS = listOf(
             Place.Field.ID,
             Place.Field.DISPLAY_NAME,
@@ -102,6 +127,7 @@ class PlacesBarSource(context: Context, apiKey: String) : BarSource {
             Place.Field.USER_RATING_COUNT,
             Place.Field.PRICE_LEVEL,
             Place.Field.OPENING_HOURS,
+            Place.Field.PHOTO_METADATAS,
         )
 
         // Box around campus, State Street, and the Capitol. Places only

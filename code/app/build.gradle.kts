@@ -1,7 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+/* Generated with the assistance of Claude Code */
+// The Google Maps / Places API key lives in code/local.properties, which is
+// gitignored so the key is never committed. Add a line like:
+//     MAPS_API_KEY=AIza...
+// If the line is missing, the app still runs using mock data.
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val mapsApiKey: String = localProperties.getProperty("MAPS_API_KEY", "")
 
 android {
     namespace = "com.cs407.crawl"
@@ -17,6 +30,10 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        /* Generated with the assistance of Claude Code */
+        // Makes the key available to Kotlin code as BuildConfig.MAPS_API_KEY (Places SDK).
+        buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
     }
 
     compileOptions {
@@ -26,6 +43,8 @@ android {
 
     buildFeatures {
         compose = true // Enables Jetpack Compose support
+        /* Generated with the assistance of Claude Code */
+        buildConfig = true // Generates BuildConfig.MAPS_API_KEY
     }
 }
 
@@ -51,6 +70,11 @@ dependencies {
     // ViewModel & Lifecycle Integration for Compose
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.2")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.2")
+
+    /* Generated with the assistance of Claude Code */
+    // Google Places (live Madison bar data)
+    implementation(libs.places)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     // Testing Dependencies
     testImplementation(libs.junit)

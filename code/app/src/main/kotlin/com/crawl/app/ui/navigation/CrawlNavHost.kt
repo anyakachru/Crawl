@@ -55,6 +55,7 @@ fun CrawlNavHost(
             MapScreen(
                 bars = bars,
                 onBarClick = openBar,
+                showGoogleMap = barsViewModel.isUsingLiveData,
             )
         }
 

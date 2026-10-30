@@ -9,7 +9,8 @@ plugins {
 // The Google Maps / Places API key lives in code/local.properties, which is
 // gitignored so the key is never committed. Add a line like:
 //     MAPS_API_KEY=AIza...
-// If the line is missing, the app still runs using mock data.
+// If the line is missing, the app still runs using mock data and a
+// stand-in map graphic.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -32,7 +33,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         /* Generated with the assistance of Claude Code */
-        // Makes the key available to Kotlin code as BuildConfig.MAPS_API_KEY (Places SDK).
+        // Makes the key available to AndroidManifest.xml (Maps SDK) and to
+        // Kotlin code as BuildConfig.MAPS_API_KEY (Places SDK).
+        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
         buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
     }
 
@@ -72,7 +75,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.2")
 
     /* Generated with the assistance of Claude Code */
-    // Google Places (live Madison bar data)
+    // Google Maps (map + pins) and Places (live Madison bar data)
+    implementation(libs.maps.compose)
     implementation(libs.places)
     implementation(libs.kotlinx.coroutines.play.services)
 

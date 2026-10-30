@@ -30,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,11 +46,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.crawl.app.data.Bar
+import com.crawl.app.data.CrowdLevel
 import com.crawl.app.data.MockData
 import com.crawl.app.ui.components.CrowdBadge
 import com.crawl.app.ui.components.RatingRow
 import com.crawl.app.ui.components.crowdColor
 import com.crawl.app.ui.components.priceString
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.rememberCameraPositionState
 
 /*
  * MapScreen  (AC-07)
@@ -58,29 +68,41 @@ import com.crawl.app.ui.components.priceString
  * bar's name, rating, and crowd level; tapping the card opens Bar Details.
  * Tapping empty map space closes the card.
  *
- * For now this draws a simple stand-in map (StandInMap below) using the
- * bars' real coordinates.
+ * With a MAPS_API_KEY we draw a real Google Map. Without one, we draw a
+ * simple stand-in map (StandInMap below) so the screen still works.
  */
+
+private val MADISON_CENTER = LatLng(43.0745, -89.3940)
 
 @Composable
 fun MapScreen(
     bars: List<Bar>,
     onBarClick: (barId: String) -> Unit,
+    showGoogleMap: Boolean,
     modifier: Modifier = Modifier,
 ) {
     var selectedBarId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedBar = bars.find { it.id == selectedBarId }
 
     Box(modifier = modifier.fillMaxSize()) {
-        StandInMap(
-            bars = bars,
-            selectedBarId = selectedBarId,
-            onPinClick = { barId -> selectedBarId = barId },
-            onMapClick = { selectedBarId = null },
-        )
+        if (showGoogleMap) {
+            GoogleBarMap(
+                bars = bars,
+                onPinClick = { barId -> selectedBarId = barId },
+                onMapClick = { selectedBarId = null },
+            )
+        } else {
+            StandInMap(
+                bars = bars,
+                selectedBarId = selectedBarId,
+                onPinClick = { barId -> selectedBarId = barId },
+                onMapClick = { selectedBarId = null },
+            )
+        }
 
         MapHeader(
             barCount = bars.size,
+            isPreviewMap = !showGoogleMap,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(16.dp),
@@ -100,7 +122,51 @@ fun MapScreen(
 }
 
 // ---------------------------------------------------------------------------
-// Stand-in map
+// Real Google Map (needs MAPS_API_KEY)
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun GoogleBarMap(
+    bars: List<Bar>,
+    onPinClick: (barId: String) -> Unit,
+    onMapClick: () -> Unit,
+) {
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(MADISON_CENTER, 15f)
+    }
+
+    GoogleMap(
+        modifier = Modifier.fillMaxSize(),
+        cameraPositionState = cameraPositionState,
+        uiSettings = MapUiSettings(zoomControlsEnabled = false, mapToolbarEnabled = false),
+        onMapClick = { onMapClick() },
+    ) {
+        bars.forEach { bar ->
+            key(bar.id) {
+                val position = LatLng(bar.latitude, bar.longitude)
+                Marker(
+                    state = remember(position) { MarkerState(position) },
+                    title = bar.name,
+                    icon = BitmapDescriptorFactory.defaultMarker(pinHue(bar.crowdLevel)),
+                    onClick = {
+                        onPinClick(bar.id)
+                        true // we show our own card instead of Google's info bubble
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Google pin colors that roughly match crowdColor(): green / yellow / red. */
+private fun pinHue(level: CrowdLevel): Float = when (level) {
+    CrowdLevel.LOW -> BitmapDescriptorFactory.HUE_GREEN
+    CrowdLevel.MEDIUM -> BitmapDescriptorFactory.HUE_YELLOW
+    CrowdLevel.HIGH -> BitmapDescriptorFactory.HUE_RED
+}
+
+// ---------------------------------------------------------------------------
+// Stand-in map (no API key)
 // ---------------------------------------------------------------------------
 
 /**
@@ -208,19 +274,30 @@ private fun StandInPin(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun MapHeader(barCount: Int, modifier: Modifier = Modifier) {
+private fun MapHeader(barCount: Int, isPreviewMap: Boolean, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f),
         shadowElevation = 4.dp,
     ) {
-        Text(
-            text = "Madison Bars · $barCount nearby",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
+        Column(
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-        )
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "Madison Bars · $barCount nearby",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (isPreviewMap) {
+                Text(
+                    text = "Preview map · live map needs an API key",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
@@ -286,6 +363,6 @@ private fun BarPreviewCard(
 @Composable
 private fun MapScreenPreview() {
     MaterialTheme {
-        MapScreen(bars = MockData.bars, onBarClick = {})
+        MapScreen(bars = MockData.bars, onBarClick = {}, showGoogleMap = false)
     }
 }

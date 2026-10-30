@@ -1,25 +1,36 @@
 package com.crawl.app.ui.navigation
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.crawl.app.ui.screens.BarDetailsScreen
 import com.crawl.app.ui.screens.BrowseScreen
+import com.crawl.app.ui.screens.MapScreen
 import com.example.crawl.ui.screens.CrawlPlannerScreen
 import com.example.crawl.ui.screens.CrawlSummaryScreen
 import com.crawl.app.ui.screens.HomeScreen
 import com.crawl.app.ui.screens.ProfileScreen
+import com.crawl.app.ui.state.BarsViewModel
 import androidx.compose.material3.Text
 
 @Composable
 fun CrawlNavHost(
     navController: NavHostController,
+    barsViewModel: BarsViewModel,
     modifier: Modifier = Modifier
 ) {
     val openBar: (String) -> Unit = { id -> navController.navigate(Routes.barDetails(id)) }
+
+    val bars by barsViewModel.bars.collectAsStateWithLifecycle()
+    val favoriteBarIds by barsViewModel.favoriteBarIds.collectAsStateWithLifecycle()
 
     NavHost(
         navController = navController,
@@ -32,6 +43,7 @@ fun CrawlNavHost(
                 onCrawlClick = { id -> navController.navigate(Routes.crawlPlanner(id)) },
                 onBrowseClick = { navController.navigate(Routes.BROWSE) },
                 onStartCrawlClick = { navController.navigate(Routes.CRAWL_PLANNER) },
+                featuredBars = bars.filter { it.isFeatured },
             )
         }
 
@@ -40,9 +52,10 @@ fun CrawlNavHost(
         }
 
         composable(Routes.MAP) {
-            // TODO (Kamron): replace with MapScreen(onBarClick = openBar)
-            Text("Map screen coming soon")
-
+            MapScreen(
+                bars = bars,
+                onBarClick = openBar,
+            )
         }
 
         composable(
@@ -69,7 +82,8 @@ fun CrawlNavHost(
         composable(Routes.PROFILE) {
             ProfileScreen(
                 onSavedCrawlClick = { crawlId -> navController.navigate(Routes.crawlPlanner(crawlId)) },
-                onFavoriteBarClick = openBar
+                onFavoriteBarClick = openBar,
+                favoriteBars = bars.filter { it.id in favoriteBarIds },
             )
         }
 
@@ -78,10 +92,24 @@ fun CrawlNavHost(
             arguments = listOf(navArgument(Routes.ARG_BAR_ID) { type = NavType.StringType }),
         ) { entry ->
             val barId = entry.arguments?.getString(Routes.ARG_BAR_ID).orEmpty()
-            // TODO (Kamron): replace with BarDetailsScreen(barId = barId, onBack = { navController.popBackStack() })
+            val bar = bars.find { it.id == barId }
 
-                Text("Bar details for $barId coming soon")
-
+            if (bar == null) {
+                Text(
+                    text = "Sorry, we couldn't find that bar.",
+                    modifier = Modifier.fillMaxSize().wrapContentSize(),
+                )
+            } else {
+                BarDetailsScreen(
+                    bar = bar,
+                    isFavorite = bar.id in favoriteBarIds,
+                    onBack = { navController.popBackStack() },
+                    onToggleFavorite = { barsViewModel.toggleFavorite(bar.id) },
+                    onReportCrowd = { level -> barsViewModel.reportCrowd(bar.id, level) },
+                    onAddToCrawl = { barsViewModel.addToCrawl(bar.id) },
+                    onOpenPlanner = { navController.navigate(Routes.CRAWL_PLANNER) },
+                )
+            }
         }
 
         composable(

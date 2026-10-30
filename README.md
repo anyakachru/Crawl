@@ -40,7 +40,11 @@ code/     App source code
 
 1. Clone this repository, using the **Clone** button on its GitLab page to copy the URL: `git clone [repository URL]`
 2. Open the `code/` folder (not the repository root) in your development tool.
-3. [Any required configuration, e.g., add an API key to a local, untracked configuration file. **Never commit API keys.**]
+3. *(Optional)* To use real Madison bar data from Google Places, add your Google Maps Platform key to `code/local.properties` (this file is gitignored):
+   ```
+   MAPS_API_KEY=your_key_here
+   ```
+   The key needs **Places API (New)** enabled in Google Cloud. Without a key, the app runs on mock data. **Never commit API keys.**
 4. [How to run the app, e.g., select a device and click **Run**; or `flutter run`.]
 
 ## Checks

@@ -80,6 +80,9 @@ dependencies {
     implementation(libs.places)
     implementation(libs.kotlinx.coroutines.play.services)
 
+    // Loads bar photos from a URL
+    implementation(libs.coil.compose)
+
     // Testing Dependencies
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

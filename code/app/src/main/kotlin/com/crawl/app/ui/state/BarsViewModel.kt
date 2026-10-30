@@ -92,6 +92,16 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         _crawlBarIds.update { stops -> if (barId in stops) stops else stops + barId }
     }
 
+    suspend fun loadPhotoUrls(barId: String): List<String> =
+        try {
+            source.loadPhotoUrls(barId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't load photos for $barId", e)
+            emptyList()
+        }
+
     companion object {
         private const val TAG = "BarsViewModel"
 

@@ -16,9 +16,15 @@ interface BarSource {
 
     /** Loads every bar the app should show. */
     suspend fun loadBars(): List<Bar>
+
+    /** Photo URLs for one bar's details page. Empty -> the UI shows placeholders. */
+    suspend fun loadPhotoUrls(barId: String): List<String>
 }
 
 class MockBarSource : BarSource {
 
     override suspend fun loadBars(): List<Bar> = MockData.bars
+
+    override suspend fun loadPhotoUrls(barId: String): List<String> =
+        MockData.getBar(barId)?.imageUrls.orEmpty()
 }

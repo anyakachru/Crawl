@@ -12,6 +12,7 @@ uiGraphics = "1.12.1"
 # Generated with the assistance of Claude Code
 mapsCompose = "6.4.1"
 places = "4.1.0"
+coil = "2.7.0"
 coroutinesPlayServices = "1.9.0"
 
 [libraries]
@@ -35,6 +36,9 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 maps-compose = { group = "com.google.maps.android", name = "maps-compose", version.ref = "mapsCompose" }
 places = { group = "com.google.android.libraries.places", name = "places", version.ref = "places" }
 kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version.ref = "coroutinesPlayServices" }
+
+# Image loading (bar photos from Places)
+coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }

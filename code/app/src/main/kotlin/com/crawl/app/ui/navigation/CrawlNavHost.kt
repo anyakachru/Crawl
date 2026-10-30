@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -95,6 +96,11 @@ fun CrawlNavHost(
             val barId = entry.arguments?.getString(Routes.ARG_BAR_ID).orEmpty()
             val bar = bars.find { it.id == barId }
 
+            // Photos are fetched only when a details page opens (Places charges per photo).
+            val photoUrls by produceState(initialValue = emptyList<String>(), barId) {
+                value = barsViewModel.loadPhotoUrls(barId)
+            }
+
             if (bar == null) {
                 Text(
                     text = "Sorry, we couldn't find that bar.",
@@ -104,6 +110,7 @@ fun CrawlNavHost(
                 BarDetailsScreen(
                     bar = bar,
                     isFavorite = bar.id in favoriteBarIds,
+                    photoUrls = photoUrls,
                     onBack = { navController.popBackStack() },
                     onToggleFavorite = { barsViewModel.toggleFavorite(bar.id) },
                     onReportCrowd = { level -> barsViewModel.reportCrowd(bar.id, level) },

@@ -18,14 +18,14 @@
 
 ## Team Communication
 
-- **Channel:** [Where the team coordinates day to day, e.g., a Microsoft Teams channel, Slack, or Discord]
-- **Meetings:** [Regular day, time, and location]
-- **Response time:** [e.g., Reply to teammates within 24 hours on weekdays]
+- **Channel:** Messages
+- **Meetings:** Mondays 5:30 pm @ Morgridge Hall
+- **Response time:** 24 hours 
 
 ## Git Workflow
 
 - `main` must always build. Do not commit directly to `main`.
-- Create one branch per task, named with its task ID: `feature/T-03-add-task`, `fix/T-07-empty-list-crash`.
+- Create one branch per task, named with its task/work item ID & your name: `feature/T-03-add-task-name`, `fix/T-07-empty-list-crash-name`.
 - Merge into `main` through a **merge request** reviewed by at least one other team member.
 - Each merge request description states:
   - the task it completes (e.g., `T-03`),

@@ -12,16 +12,13 @@ Refer to criteria by ID; do not restate them here. Every must-have criterion nee
 
 | AC | Method | Test Name or Manual Steps | Last Result | Date |
 |---|---|---|---|---|
-| AC-01 | Manual | Launch app; verify persistent bottom navigation bar is visible on launch. | Fail | 2026-10-23 |
-| AC-02 | Manual | Tap each bottom nav bar icon; confirm destination screen transitions smoothly without crashing. | Fail | 2026-10-23 |
-| AC-03 | Unit | Run `./gradlew assembleDebug` in terminal; confirm codebase compiles with zero build errors. | Fail | 2026-10-23 |
-| AC-04 | Manual | Open Home screen; verify top banner, featured bars carousel, and trending crawls list render with data from `MockData.kt`. | | AC-03 | Unit | Run `./gradlew assembleDebug` in terminal; confirm codebase compiles with zero build errors. | Fail | 2026-10-23 |
+| AC-01 | Manual | Launch app; verify persistent bottom navigation bar is visible on launch. | Pass | 2026-11-2 |
+| AC-02 | Manual | Tap each bottom nav bar icon; confirm destination screen transitions smoothly without crashing. | Pass | 2026-11-2 |
+| AC-03 | Unit | Run `./gradlew assembleDebug` in terminal; confirm codebase compiles with zero build errors. | Pass | 2026-11-2 |
+| AC-04 | Manual | Open Home screen; verify top banner, featured bars carousel, and trending crawls list render with data from `MockData.kt`. | | AC-03 | Unit | Run `./gradlew assembleDebug` in terminal; confirm codebase compiles with zero build errors. | Pass | 2026-11-2 |
  | 2026-10-23 |
-| AC-05 | Manual | Type "Kollege" in Browse search bar and tap "Happy Hour" chip; confirm bar list filters matching criteria. | | AC-03 | Unit | Run `./gradlew assembleDebug` in terminal; confirm codebase compiles with zero build errors. | Fail | 2026-10-23 |
- | 2026-10-23 |
-| AC-06 | Unit | Inspect `MockData.kt`; confirm fields exist for bar names, addresses, ratings, price levels, deals, and images. | | AC-03 | Unit | Run `./gradlew assembleDebug` in terminal; confirm codebase compiles with zero build errors. | Fail | 2026-10-23 |
- | 2026-10-23 |
-| AC-03 | Unit | Run `./gradlew assembleDebug` in terminal; confirm codebase compiles with zero build errors. | Fail | 2026-10-23 |
+| AC-05 | Manual | Type "Kollege" in Browse search bar and tap "Happy Hour" chip; confirm bar list filters matching criteria. | | AC-03 | Unit | Run `./gradlew assembleDebug` in terminal; confirm codebase compiles with zero build errors. | Pass | 2026-11-2 |
+| AC-06 | Unit | Inspect `MockData.kt`; confirm fields exist for bar names, addresses, ratings, price levels, deals, and images. | | AC-03 | Unit | Run `./gradlew assembleDebug` in terminal; confirm codebase compiles with zero build errors. | Pass | 2026-11-2 |
 | AC-07 | Manual | Tap a bar pin marker on the Map screen; verify quick-preview popup card appears with bar details. | | AC-03 | Unit | Run `./gradlew assembleDebug` in terminal; confirm codebase compiles with zero build errors. | Fail | 2026-10-23 |
  | 2026-10-23 |
 | AC-08 | Manual | Open Bar Details screen; verify header image, address, hours, active deal list, and action buttons render. | | AC-03 | Unit | Run `./gradlew assembleDebug` in terminal; confirm codebase compiles with zero build errors. | Fail | 2026-10-23 |

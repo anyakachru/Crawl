@@ -2,7 +2,8 @@
 
 # Crawl
 
-[One or two sentences: what the app does and for whom.]
+Crawl makes it easy for users to have a good night out at the bars that fit their current vibe. With features like a crowd meter, each bar’s popular drinks, weekly specials, and being able to post/rank the current crowd and vibe at the bar. The data will be consistently updated throughout the night and the week. With this info, users can be at ease deciding when and where to go and what specials to order!
+
 
 **Start here:** [INDEX](./INDEX.md)
 
@@ -34,9 +35,9 @@ code/     App source code
 
 | Item | Detail |
 |------|--------|
-| Development tools | [e.g., Android Studio 2025.x; or VS Code with the Flutter extension] |
-| Language and SDK | [e.g., Kotlin with Android SDK; or Dart with Flutter 3.x] |
-| Target platform | [e.g., Android 8.0 (API 26) or higher, emulator or physical device] |
+| Development tools | Android Studio 2025.x |
+| Language and SDK |Kotlin with Android SDK |
+| Target platform | Android 8.0 (API 26) or higher, emulator |
 
 1. Clone this repository, using the **Clone** button on its GitLab page to copy the URL: `git clone [repository URL]`
 2. Open the `code/` folder (not the repository root) in your development tool.

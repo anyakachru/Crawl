@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.crawl.app.data.Bar
 import com.crawl.app.data.MockData
 import androidx.compose.foundation.background
 
@@ -36,6 +37,7 @@ fun ProfileScreen(
     onSavedCrawlClick: (crawlId: String) -> Unit = {},
     onFavoriteBarClick: (barId: String) -> Unit = {},
     modifier: Modifier = Modifier,
+    favoriteBars: List<Bar> = MockData.favoriteBars(),
 ) {
     val user = MockData.currentUser
 
@@ -86,40 +88,35 @@ fun ProfileScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    FavoriteBarCard(
-                        name = "State Street Brats",
-                        modifier = Modifier.weight(1f),
-                        onClick = { onFavoriteBarClick("state-street-brats") }
-                    )
-
-                    FavoriteBarCard(
-                        name = "Chasers 2.0",
-                        modifier = Modifier.weight(1f),
-                        onClick = { onFavoriteBarClick("chasers") }
+                if (favoriteBars.isEmpty()) {
+                    Text(
+                        text = "Tap the heart on a bar to save it here.",
+                        color = CrawlMutedText,
+                        fontSize = 14.sp
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                // Two favorites per row (AC-09: updates when the heart is tapped)
+                favoriteBars.chunked(2).forEach { rowBars ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        rowBars.forEach { bar ->
+                            FavoriteBarCard(
+                                name = bar.name,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onFavoriteBarClick(bar.id) }
+                            )
+                        }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    FavoriteBarCard(
-                        name = "Kollege Klub",
-                        modifier = Modifier.weight(1f),
-                        onClick = { onFavoriteBarClick("kollege-klub") }
-                    )
+                        // Keep a lone last card at half width
+                        if (rowBars.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
 
-                    FavoriteBarCard(
-                        name = "City Bar",
-                        modifier = Modifier.weight(1f),
-                        onClick = { onFavoriteBarClick("city-bar") }
-                    )
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
             }
         }

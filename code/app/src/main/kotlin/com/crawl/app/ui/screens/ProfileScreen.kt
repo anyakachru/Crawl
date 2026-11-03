@@ -26,6 +26,7 @@ import androidx.compose.foundation.background
 fun ProfileScreen(
     onSavedCrawlClick: (crawlId: String) -> Unit = {},
     onFavoriteBarClick: (barId: String) -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     favoriteBars: List<Bar> = MockData.favoriteBars(),
 ) {
@@ -127,7 +128,7 @@ fun ProfileScreen(
                     SettingsRow("Account")
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
-                    SettingsRow("Notifications")
+                    SettingsRow("Notifications", onClick = onNotificationsClick)
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
                     SettingsRow("Accessibility")
@@ -315,12 +316,13 @@ private fun FavoriteBarCard(
 
 @Composable
 private fun SettingsRow(
-    title: String
+    title: String,
+    onClick: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { }
+            .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 17.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

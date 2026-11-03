@@ -19,6 +19,7 @@ import com.crawl.app.ui.screens.MapScreen
 import com.example.crawl.ui.screens.CrawlPlannerScreen
 import com.example.crawl.ui.screens.CrawlSummaryScreen
 import com.crawl.app.ui.screens.HomeScreen
+import com.crawl.app.ui.screens.NotificationScreen
 import com.crawl.app.ui.screens.ProfileScreen
 import com.crawl.app.ui.state.BarsViewModel
 import androidx.compose.material3.Text
@@ -86,6 +87,7 @@ fun CrawlNavHost(
             ProfileScreen(
                 onSavedCrawlClick = { crawlId -> navController.navigate(Routes.crawlPlanner(crawlId)) },
                 onFavoriteBarClick = openBar,
+                onNotificationsClick = { navController.navigate(Routes.NOTIFICATIONS) },
                 favoriteBars = bars.filter { it.id in favoriteBarIds },
             )
         }
@@ -135,6 +137,12 @@ fun CrawlNavHost(
 
         composable(Routes.CAMERA) {
             CameraScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Routes.NOTIFICATIONS) {
+            NotificationScreen(
                 onBack = { navController.popBackStack() }
             )
         }

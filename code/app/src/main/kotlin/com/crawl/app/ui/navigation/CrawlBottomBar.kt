@@ -26,9 +26,12 @@ fun CrawlBottomBar(navController: NavHostController) {
                 selected = selected,
                 onClick = {
                     navController.navigate(tab.route) {
-                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                            inclusive = false
+                        }
                         launchSingleTop = true
-                        restoreState = true
+                        restoreState = false
                     }
                 },
                 icon = { Icon(tab.icon, contentDescription = tab.label) },

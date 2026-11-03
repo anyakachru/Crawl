@@ -18,9 +18,9 @@
 
 ## Team Communication
 
-- **Channel:** Text groupchat
-- **Meetings:** Sundays/Mondays, planned at the end of each previous meeting.
-- **Response time:** Within 24 hours
+- **Channel:** [Where the team coordinates day to day, e.g., a Microsoft Teams channel, Slack, or Discord]
+- **Meetings:** [Regular day, time, and location]
+- **Response time:** [e.g., Reply to teammates within 24 hours on weekdays]
 
 ## Git Workflow
 

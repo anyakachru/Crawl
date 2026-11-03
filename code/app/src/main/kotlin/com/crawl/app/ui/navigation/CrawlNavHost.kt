@@ -14,6 +14,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.crawl.app.ui.screens.BarDetailsScreen
 import com.crawl.app.ui.screens.BrowseScreen
+import com.crawl.app.ui.screens.CameraScreen
 import com.crawl.app.ui.screens.MapScreen
 import com.example.crawl.ui.screens.CrawlPlannerScreen
 import com.example.crawl.ui.screens.CrawlSummaryScreen
@@ -129,6 +130,12 @@ fun CrawlNavHost(
                 onBackToPlannerClicked = {
                     navController.popBackStack()
                 }
+            )
+        }
+
+        composable(Routes.CAMERA) {
+            CameraScreen(
+                onBack = { navController.popBackStack() }
             )
         }
     }

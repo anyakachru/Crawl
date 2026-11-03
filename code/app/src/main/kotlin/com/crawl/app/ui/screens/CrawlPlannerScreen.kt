@@ -10,7 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -124,7 +124,7 @@ fun CrawlPlannerScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "3 Stops • Est. Total Duration: 3.5 hrs",
+                        text = "${itinerary.size} Stops • Est. Total Duration: 3.5 hrs",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -155,13 +155,22 @@ fun CrawlPlannerScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Stop List
+            // Stop List with Swipe-to-Dismiss (Swipe left to remove)
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                itemsIndexed(itinerary) { index, stop ->
-                    CrawlStopCard(stopNumber = index + 1, stop = stop)
+                items(
+                    items = itinerary,
+                    key = { it.barName + it.address }
+                ) { stop ->
+                    SwipeableCrawlStopCard(
+                        stopNumber = itinerary.indexOf(stop) + 1,
+                        stop = stop,
+                        onRemove = {
+                            itinerary = itinerary.filterNot { s -> s == stop }
+                        }
+                    )
                 }
             }
 
@@ -178,6 +187,60 @@ fun CrawlPlannerScreen(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SwipeableCrawlStopCard(
+    stopNumber: Int,
+    stop: CrawlStop,
+    onRemove: () -> Unit
+) {
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { dismissValue ->
+            if (dismissValue == SwipeToDismissBoxValue.EndToStart) {
+                onRemove()
+                true
+            } else {
+                false
+            }
+        }
+    )
+
+    SwipeToDismissBox(
+        state = dismissState,
+        backgroundContent = {
+            val color = when (dismissState.dismissDirection) {
+                SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error
+                else -> Color.Transparent
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(color)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Remove",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Remove",
+                        tint = Color.White
+                    )
+                }
+            }
+        },
+        content = {
+            CrawlStopCard(stopNumber = stopNumber, stop = stop)
+        }
+    )
 }
 
 @Composable
@@ -207,11 +270,6 @@ fun CrawlStopCard(stopNumber: Int, stop: CrawlStop) {
                     Text(text = stop.barName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(text = stop.address, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                 }
-                Icon(
-                    imageVector = Icons.Default.DragHandle,
-                    contentDescription = "Reorder",
-                    tint = Color.Gray
-                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))

@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -22,15 +21,6 @@ import androidx.compose.ui.unit.sp
 import com.crawl.app.data.Bar
 import com.crawl.app.data.MockData
 import androidx.compose.foundation.background
-
-
-// Crawl color palette
-private val CrawlBackground = Color(0xFF161413)
-private val CrawlCard = Color(0xFF24201E)
-private val CrawlPrimary = Color(0xFF8C3A36)
-private val CrawlSecondary = Color(0xFFC6A15B)
-private val CrawlText = Color(0xFFEAE3D2)
-private val CrawlMutedText = Color(0xFFA39B8B)
 
 @Composable
 fun ProfileScreen(
@@ -44,7 +34,7 @@ fun ProfileScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(CrawlBackground),
+            .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(
             start = 18.dp,
             end = 18.dp,
@@ -91,7 +81,7 @@ fun ProfileScreen(
                 if (favoriteBars.isEmpty()) {
                     Text(
                         text = "Tap the heart on a bar to save it here.",
-                        color = CrawlMutedText,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 14.sp
                     )
                 }
@@ -131,17 +121,17 @@ fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = CrawlCard
+                        containerColor = MaterialTheme.colorScheme.surface
                     )
                 ) {
                     SettingsRow("Account")
-                    HorizontalDivider(color = CrawlMutedText.copy(alpha = 0.15f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
                     SettingsRow("Notifications")
-                    HorizontalDivider(color = CrawlMutedText.copy(alpha = 0.15f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
                     SettingsRow("Accessibility")
-                    HorizontalDivider(color = CrawlMutedText.copy(alpha = 0.15f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
                     SettingsRow("About Crawl")
                 }
@@ -161,7 +151,7 @@ private fun ProfileHeader(
     ) {
         Text(
             text = "My Profile",
-            color = CrawlText,
+            color = MaterialTheme.colorScheme.onSurface,
             fontSize = 26.sp,
             fontWeight = FontWeight.Bold
         )
@@ -171,7 +161,7 @@ private fun ProfileHeader(
         Surface(
             modifier = Modifier.size(92.dp),
             shape = CircleShape,
-            color = CrawlPrimary
+            color = MaterialTheme.colorScheme.primary
         ) {
             Box(
                 contentAlignment = Alignment.Center
@@ -179,7 +169,7 @@ private fun ProfileHeader(
                 Icon(
                     imageVector = Icons.Default.Person,
                     contentDescription = "Profile picture",
-                    tint = CrawlText,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(46.dp)
                 )
             }
@@ -189,7 +179,7 @@ private fun ProfileHeader(
 
         Text(
             text = displayName,
-            color = CrawlText,
+            color = MaterialTheme.colorScheme.onSurface,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold
         )
@@ -198,7 +188,7 @@ private fun ProfileHeader(
 
         Text(
             text = "@$username",
-            color = CrawlMutedText,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp
         )
     }
@@ -208,7 +198,7 @@ private fun ProfileHeader(
 private fun SectionTitle(title: String) {
     Text(
         text = title,
-        color = CrawlText,
+        color = MaterialTheme.colorScheme.onSurface,
         fontSize = 19.sp,
         fontWeight = FontWeight.Bold
     )
@@ -226,7 +216,7 @@ private fun SavedCrawlCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = CrawlCard
+            containerColor = MaterialTheme.colorScheme.surface
         )
     ) {
         Row(
@@ -243,13 +233,13 @@ private fun SavedCrawlCard(
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = CrawlPrimary,
+                    color = MaterialTheme.colorScheme.primary,
                     shape = RoundedCornerShape(12.dp)
                 ) {}
 
                 Text(
                     text = "C",
-                    color = CrawlText,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp
                 )
@@ -262,7 +252,7 @@ private fun SavedCrawlCard(
             ) {
                 Text(
                     text = title,
-                    color = CrawlText,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp
                 )
@@ -271,7 +261,7 @@ private fun SavedCrawlCard(
 
                 Text(
                     text = details,
-                    color = CrawlMutedText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )
             }
@@ -279,7 +269,7 @@ private fun SavedCrawlCard(
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = "Open crawl",
-                tint = CrawlSecondary
+                tint = MaterialTheme.colorScheme.secondary
             )
         }
     }
@@ -297,7 +287,7 @@ private fun FavoriteBarCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = CrawlCard
+            containerColor = MaterialTheme.colorScheme.surface
         )
     ) {
         Column(
@@ -309,13 +299,13 @@ private fun FavoriteBarCard(
             Icon(
                 imageVector = Icons.Default.Favorite,
                 contentDescription = "Favorite",
-                tint = CrawlPrimary,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(24.dp)
             )
 
             Text(
                 text = name,
-                color = CrawlText,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -337,7 +327,7 @@ private fun SettingsRow(
         Text(
             text = title,
             modifier = Modifier.weight(1f),
-            color = CrawlText,
+            color = MaterialTheme.colorScheme.onSurface,
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium
         )
@@ -345,7 +335,7 @@ private fun SettingsRow(
         Icon(
             imageVector = Icons.Default.ChevronRight,
             contentDescription = null,
-            tint = CrawlMutedText,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp)
         )
     }
@@ -359,7 +349,7 @@ private fun SettingsRow(
 fun ProfileScreenPreview() {
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = CrawlBackground
+        color = MaterialTheme.colorScheme.background
     ) {
         ProfileScreen()
     }

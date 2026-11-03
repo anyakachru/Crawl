@@ -430,17 +430,25 @@ object MockData {
 
     /**
      * Search used by Browse. Matches bar name, address, popular drinks, or
-     * category label (case-insensitive). Pass null category for "all".
+     * category label (case-insensitive). Pass empty categories for "all".
      */
-    fun searchBars(query: String, category: BarCategory? = null): List<Bar> {
+    fun searchBars(
+        query: String,
+        categories: Set<BarCategory> = emptySet()
+    ): List<Bar> {
         val q = query.trim().lowercase()
+
         return bars.filter { bar ->
-            val matchesCategory = category == null || category in bar.categories
-            val matchesQuery = q.isEmpty() ||
-                    bar.name.lowercase().contains(q) ||
-                    bar.address.lowercase().contains(q) ||
-                    bar.popularDrinks.any { it.lowercase().contains(q) } ||
-                    bar.categories.any { it.label.lowercase().contains(q) }
+            val matchesCategory =
+                categories.isEmpty() || bar.categories.any { it in categories }
+
+            val matchesQuery =
+                q.isEmpty() ||
+                bar.name.lowercase().contains(q) ||
+                bar.address.lowercase().contains(q) ||
+                bar.popularDrinks.any { it.lowercase().contains(q) } ||
+                bar.categories.any { it.label.lowercase().contains(q) }
+
             matchesCategory && matchesQuery
         }
     }

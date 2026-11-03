@@ -39,8 +39,8 @@ import com.crawl.app.ui.components.BarListCard
  * BrowseScreen  (AC-05)
  *
  * Search field + category filter chips + vertical list of bar cards.
- * Typing filters live by name, address, drink, or category; tapping a chip
- * narrows to that category (tap again to clear). Tapping a card calls
+ * Typing filters live by name, address, drink, or category; supports multiple category filters at once; tapping a selected chip
+ * removes that filter, while All clears all active filters. Tapping a card calls
  * onBarClick(barId), which the NavHost routes to Bar Details.
  */
 
@@ -50,10 +50,12 @@ fun BrowseScreen(
     modifier: Modifier = Modifier,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var selectedCategory by rememberSaveable { mutableStateOf<BarCategory?>(null) }
+    var selectedCategories by remember {
+        mutableStateOf(emptySet<BarCategory>())
+    }
 
-    val results = remember(query, selectedCategory) {
-        MockData.searchBars(query, selectedCategory)
+    val results = remember(query, selectedCategories) {
+        MockData.searchBars(query, selectedCategories)
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -89,16 +91,21 @@ fun BrowseScreen(
         ) {
             item {
                 FilterChip(
-                    selected = selectedCategory == null,
-                    onClick = { selectedCategory = null },
+                    selected = selectedCategories.isEmpty(),
+                    onClick = { selectedCategories = emptySet() },
                     label = { Text("All") },
                 )
             }
             items(BarCategory.entries) { category ->
                 FilterChip(
-                    selected = selectedCategory == category,
+                    selected = category in selectedCategories,
                     onClick = {
-                        selectedCategory = if (selectedCategory == category) null else category
+                        selectedCategories =
+                            if (category in selectedCategories) {
+                                selectedCategories - category
+                            } else {
+                                selectedCategories + category
+                            }
                     },
                     label = { Text(category.label) },
                 )

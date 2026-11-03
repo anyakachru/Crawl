@@ -9,6 +9,7 @@ object Routes {
     const val BAR_DETAILS = "bar_details"
     const val CRAWL_SUMMARY = "crawl_summary"
     const val CAMERA = "camera"
+    const val NOTIFICATIONS = "notifications"
 
     const val ARG_BAR_ID = "barId"
     const val ARG_CRAWL_ID = "crawlId"

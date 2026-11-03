@@ -2,8 +2,6 @@
 
 Start here, then read only the files relevant to your task.
 
-> **These are living documents.** Populate them as your project develops; you are not expected to complete them all at once. Fill in each file by its first due milestone (below), then keep it up to date as your work progresses. At every milestone, the documents should accurately reflect the current state of your app.
-
 ## Core Files
 
 | File | Its Job | Read It When You... | First Due |
@@ -20,7 +18,7 @@ Start here, then read only the files relevant to your task.
 |------|---------|-----------|
 | [docs/CONVENTIONS](./docs/CONVENTIONS.md) | How the team writes code, documents, and merges changes | M1 |
 | [docs/ROLES](./docs/ROLES.md) | Who serves as Coordinator and Product Owner at each milestone | M1 |
-| [docs/TESTING](./docs/TESTING.md) | How each acceptance criterion is verified, and the results | M3 (started), M4 (complete) |
+| [docs/TESTING](./docs/TESTING.md) | How each acceptance criterion is verified, and the results | |
 
 ## App Source Code
 

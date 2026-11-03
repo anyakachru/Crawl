@@ -88,7 +88,15 @@ fun CrawlPlannerScreen(
                     fontWeight = FontWeight.SemiBold
                 )
                 OutlinedButton(
-                    onClick = { /* Mock Add Stop */ },
+                    onClick = {
+                        val newStops = listOf(
+                            CrawlStop("Library Cafe & Bar", "514 State St", "60 mins", "3 min walk"),
+                            CrawlStop("Church Key", "626 University Ave", "45 mins", null),
+                            CrawlStop("Whiskey Jack's", "552 State St", "60 mins", "4 min walk")
+                        )
+                        val nextStop = newStops[itinerary.size % newStops.size]
+                        itinerary = itinerary + nextStop
+                    },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 ) {
                     Icon(Icons.Default.Add, contentDescription = "Add Stop", modifier = Modifier.size(16.dp))

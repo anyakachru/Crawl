@@ -16,7 +16,7 @@ import com.crawl.app.ui.screens.BarDetailsScreen
 import com.crawl.app.ui.screens.BrowseScreen
 import com.crawl.app.ui.screens.CameraScreen
 import com.crawl.app.ui.screens.MapScreen
-import com.example.crawl.ui.screens.CrawlPlannerScreen
+import com.crawl.app.ui.screens.CrawlPlannerScreen
 import com.example.crawl.ui.screens.CrawlSummaryScreen
 import com.crawl.app.ui.screens.HomeScreen
 import com.crawl.app.ui.screens.ProfileScreen

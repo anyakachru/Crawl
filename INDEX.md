@@ -4,21 +4,21 @@ Start here, then read only the files relevant to your task.
 
 ## Core Files
 
-| File | Its Job | Read It When You... | First Due |
-|------|---------|---------------------|-----------|
-| [README](./README.md) | What is this project? How do I run and check it? | Set up the project or run checks | M1 |
-| [INDEX](./INDEX.md) | Where should I look for the information I need? | Start any task | M1 |
-| [spec](./spec.md) | What should the app do? What counts as success? | Plan or build a feature | M1 |
-| [design](./design.md) | How do the UI, state, and storage work together? | Write or review code | M2 |
-| [plan](./plan.md) | What is the current task? What comes next? | Start or finish work | M1 |
+| File | Its Job | Read It When You... | First Due |Status|
+|------|---------|---------------------|-----------|-----------|
+| [README](./README.md) | What is this project? How do I run and check it? | Set up the project or run checks | M1 | [Completed]|
+| [INDEX](./INDEX.md) | Where should I look for the information I need? | Start any task | M1 |[Completed]|
+| [spec](./spec.md) | What should the app do? What counts as success? | Plan or build a feature | M1 |[In Progress]|
+| [design](./design.md) | How do the UI, state, and storage work together? | Write or review code | M2 |[In Progress]|
+| [plan](./plan.md) | What is the current task? What comes next? | Start or finish work | M1 |[In Progress]|
 
 ## Supporting Documents
 
-| File | Its Job | First Due |
-|------|---------|-----------|
-| [docs/CONVENTIONS](./docs/CONVENTIONS.md) | How the team writes code, documents, and merges changes | M1 |
-| [docs/ROLES](./docs/ROLES.md) | Who serves as Coordinator and Product Owner at each milestone | M1 |
-| [docs/TESTING](./docs/TESTING.md) | How each acceptance criterion is verified, and the results | |
+| File | Its Job | First Due |Status|
+|------|---------|-----------|-------|
+| [docs/CONVENTIONS](./docs/CONVENTIONS.md) | How the team writes code, documents, and merges changes | M1 |[In Progress]
+| [docs/ROLES](./docs/ROLES.md) | Who serves as Coordinator and Product Owner at each milestone | M1 | [Completed]
+| [docs/TESTING](./docs/TESTING.md) | How each acceptance criterion is verified, and the results | |[In Progress] |
 
 ## App Source Code
 

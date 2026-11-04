@@ -49,6 +49,13 @@ Align these with the project deadlines on Canvas.
 | Final | TBD | Deliver the polished final Crawl application and demo | All completed project criteria | [ ] |
 
 ## Done
+| ID | Task | Implements | Owner |
+|----|------|------------|-------|
+|T-|Task|AC-|Owner|
+|T-02|Navigation||kachru & njshah4|
+|T-04|Add/Remove Bar||kachru|
+|T-08|UI for Main Crawl Planning Screens|AC-|kachru|
+|T-22|Notifications Page|AC-|kachru|
 
 Move tasks here when they are merged. Record AI assistance for each task as required by the CS407 Use of Generative AI Policy; cite AI-assisted code in the code itself using the policy's required format.
 

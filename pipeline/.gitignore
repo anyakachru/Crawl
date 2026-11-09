@@ -1,0 +1,11 @@
+# Secrets (never commit these)
+.env
+firebase-key.json
+
+# Local LLM/scrape cache (rebuilt automatically)
+cache.db
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/

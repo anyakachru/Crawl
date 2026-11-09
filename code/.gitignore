@@ -3,3 +3,6 @@ build/
 app/build/
 local.properties
 *.hprof
+
+# Firebase app config (share privately with the team)
+app/google-services.json

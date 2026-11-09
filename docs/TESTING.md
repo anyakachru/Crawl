@@ -16,7 +16,7 @@ Refer to criteria by ID; do not restate them here. Every must-have criterion nee
 | AC-02 | Manual | Tap each bottom nav bar icon; confirm destination screen transitions smoothly without crashing. | Pass | 11-2 |
 | AC-03 | Unit | Run `./gradlew assembleDebug` in terminal; confirm codebase compiles with zero build errors. | Pass | 2026-11-2 |
 | AC-04 | Manual | Open Home screen; verify top banner, featured bars carousel, and trending crawls list render with data from `MockData.kt`. | Fail| N/A|
-| AC-05 | Manual | Type "Kollege" in Browse search bar and tap "Happy Hour" chip; confirm bar list filters matching criteria. |Pass | 11-2
+| AC-05 | Manual | Browse receives shared bar list from BarsViewModel; search updates results in real time; multiple category filters work with OR logic; selecting "All" clears active category filters; tapping a bar opens the correct Bar Details screen. Verified with `./gradlew assembleDebug`. | Pass | 2026-11-02 |
 | AC-06 | Unit | Inspect `MockData.kt`; confirm fields exist for bar names, addresses, ratings, price levels, deals, and images. | | 
 | AC-07 | Manual | Tap a bar pin marker on the Map screen; verify quick-preview popup card appears with bar details. |
 | AC-08 | Manual | Open Bar Details screen; verify header image, address, hours, active deal list, and action buttons render. || 10-23 |

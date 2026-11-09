@@ -51,7 +51,7 @@ fun CrawlNavHost(
         }
 
         composable(Routes.BROWSE) {
-            BrowseScreen(onBarClick = openBar)
+            BrowseScreen(bars = bars, onBarClick = openBar)
         }
 
         composable(Routes.MAP) {

@@ -1,0 +1,117 @@
+package com.crawl.app.ui.state
+
+import android.app.Application
+import android.util.Log
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.crawl.app.data.Bar
+import com.crawl.app.data.BarSource
+import com.crawl.app.data.CrowdLevel
+import com.crawl.app.data.MockBarSource
+import com.crawl.app.data.MockData
+import com.crawl.app.data.PlacesBarSource
+import com.cs407.crawl.BuildConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/*
+ * BarsViewModel  (AC-06, AC-07, AC-08, AC-09)
+ *
+ * Shared state for bars across the whole app. There's one instance for the
+ * activity, created in CrawlApp, so Map, Bar Details, Home, and Profile all
+ * see the same favorites and crowd reports.
+ *
+ * If MAPS_API_KEY is set in local.properties we load live bars from Google
+ * Places. Otherwise (or if Places fails) we use MockData.
+ */
+ //Generated with the assistance of gemeni */ // used to helped wiht connecting the mockdata to the
+ // viewmodel, comments, and getting the shared state for bars across the whole app. Used to
+ //debug and restucutre code once finshed to give polish look and easy readablity
+class BarsViewModel(application: Application) : AndroidViewModel(application) {
+
+    val isUsingLiveData: Boolean = BuildConfig.MAPS_API_KEY.isNotBlank()
+
+    private val source: BarSource =
+        if (isUsingLiveData) PlacesBarSource(application, BuildConfig.MAPS_API_KEY)
+        else MockBarSource()
+
+    // Start with mock bars so the screens are never empty while Places loads.
+    private val _bars = MutableStateFlow(MockData.bars)
+    val bars: StateFlow<List<Bar>> = _bars.asStateFlow()
+
+    private val _favoriteBarIds = MutableStateFlow(MockData.currentUser.favoriteBarIds.toSet())
+    val favoriteBarIds: StateFlow<Set<String>> = _favoriteBarIds.asStateFlow()
+
+    // Bars the user tapped "Add to Crawl" on, in the order they were added.
+    // TODO (Anya): have CrawlPlannerScreen read this list.
+    private val _crawlBarIds = MutableStateFlow<List<String>>(emptyList())
+    val crawlBarIds: StateFlow<List<String>> = _crawlBarIds.asStateFlow()
+
+    init {
+        loadBars()
+    }
+
+    private fun loadBars() {
+        viewModelScope.launch {
+            try {
+                val loaded = source.loadBars()
+                if (loaded.isNotEmpty()) _bars.value = loaded
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Usually a bad/missing API key or no internet. Keep the mock bars.
+                Log.w(TAG, "Couldn't load bars, using mock data instead", e)
+            }
+        }
+    }
+
+    fun getBar(barId: String): Bar? = _bars.value.find { it.id == barId }
+
+    fun toggleFavorite(barId: String) {
+        _favoriteBarIds.update { favorites ->
+            if (barId in favorites) favorites - barId else favorites + barId
+        }
+    }
+
+    /** Called from the Report Crowd dialog. Updates the bar everywhere it's shown. */
+    fun reportCrowd(barId: String, level: CrowdLevel) {
+        _bars.update { bars ->
+            bars.map { bar ->
+                if (bar.id == barId) {
+                    bar.copy(crowdLevel = level, waitMinutes = estimatedWaitMinutes(level))
+                } else {
+                    bar
+                }
+            }
+        }
+    }
+
+    fun addToCrawl(barId: String) {
+        _crawlBarIds.update { stops -> if (barId in stops) stops else stops + barId }
+    }
+
+    suspend fun loadPhotoUrls(barId: String): List<String> =
+        try {
+            source.loadPhotoUrls(barId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't load photos for $barId", e)
+            emptyList()
+        }
+
+    companion object {
+        private const val TAG = "BarsViewModel"
+
+        /** Rough line wait to show after a crowd report. */
+        fun estimatedWaitMinutes(level: CrowdLevel): Int = when (level) {
+            CrowdLevel.LOW -> 0
+            CrowdLevel.MEDIUM -> 10
+            CrowdLevel.HIGH -> 25
+        }
+    }
+}

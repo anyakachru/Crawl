@@ -2,11 +2,11 @@
 
 # Crawl
 
-[One or two sentences: what the app does and for whom.]
+Crawl makes it easy for users to have a good night out at the bars that fit their current vibe. With features like a crowd meter, each bar’s popular drinks, weekly specials, and being able to post/rank the current crowd and vibe at the bar. The data will be consistently updated throughout the night and the week. With this info, users can be at ease deciding when and where to go and what specials to order!
+
 
 **Start here:** [INDEX](./INDEX.md)
 
-> **For teams:** This README explains what the project is and how to run and check it. Requirements, design, and tasks live in their own files, listed in [INDEX.md](./INDEX.md). Populate all project files as your development progresses, and keep them up to date at every milestone (M1, M2, M3, and M4). Delete this note before your M1 submission.
 
 ## Team
 
@@ -34,14 +34,10 @@ code/     App source code
 
 | Item | Detail |
 |------|--------|
-| Development tools | [e.g., Android Studio 2025.x; or VS Code with the Flutter extension] |
-| Language and SDK | [e.g., Kotlin with Android SDK; or Dart with Flutter 3.x] |
-| Target platform | [e.g., Android 8.0 (API 26) or higher, emulator or physical device] |
+| Development tools | Android Studio 2025.x |
+| Language and SDK |Kotlin with Android SDK |
+| Target platform | Android 8.0 (API 26) or higher, emulator |
 
-1. Clone this repository, using the **Clone** button on its GitLab page to copy the URL: `git clone [repository URL]`
-2. Open the `code/` folder (not the repository root) in your development tool.
-3. [Any required configuration, e.g., add an API key to a local, untracked configuration file. **Never commit API keys.**]
-4. [How to run the app, e.g., select a device and click **Run**; or `flutter run`.]
 
 ## Checks
 
@@ -49,7 +45,7 @@ Run these commands from the `code/` folder. List only the commands your team has
 
 | Check | Command |
 |-------|---------|
-| Build | [e.g., `./gradlew assembleDebug` or `flutter build apk`] |
+| Build |`./gradlew assembleDebug` |
 | Unit tests | [e.g., `./gradlew test` or `flutter test`] |
 | UI tests | [e.g., `./gradlew connectedAndroidTest` or `flutter test integration_test`] |
 | [Other, e.g., lint] | [command] |

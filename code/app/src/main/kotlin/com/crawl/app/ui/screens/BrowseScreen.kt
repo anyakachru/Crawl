@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.crawl.app.data.Bar
 import com.crawl.app.data.BarCategory
 import com.crawl.app.data.MockData
 import com.crawl.app.ui.components.BarListCard
@@ -39,21 +40,37 @@ import com.crawl.app.ui.components.BarListCard
  * BrowseScreen  (AC-05)
  *
  * Search field + category filter chips + vertical list of bar cards.
- * Typing filters live by name, address, drink, or category; tapping a chip
- * narrows to that category (tap again to clear). Tapping a card calls
+ * Typing filters live by name, address, drink, or category; supports multiple category filters at once; tapping a selected chip
+ * removes that filter, while All clears all active filters. Tapping a card calls
  * onBarClick(barId), which the NavHost routes to Bar Details.
  */
 
 @Composable
 fun BrowseScreen(
+    bars: List<Bar>,
     onBarClick: (barId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var selectedCategory by rememberSaveable { mutableStateOf<BarCategory?>(null) }
+    var selectedCategories by remember {
+        mutableStateOf(emptySet<BarCategory>())
+    }
 
-    val results = remember(query, selectedCategory) {
-        MockData.searchBars(query, selectedCategory)
+    val results = remember(bars, query, selectedCategories) {
+        val q = query.trim().lowercase()
+        bars.filter { bar ->
+            val matchesCategory =
+                selectedCategories.isEmpty() || bar.categories.any { it in selectedCategories }
+
+            val matchesQuery =
+                q.isEmpty() ||
+                bar.name.lowercase().contains(q) ||
+                bar.address.lowercase().contains(q) ||
+                bar.popularDrinks.any { it.lowercase().contains(q) } ||
+                bar.categories.any { it.label.lowercase().contains(q) }
+
+            matchesCategory && matchesQuery
+        }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -89,16 +106,21 @@ fun BrowseScreen(
         ) {
             item {
                 FilterChip(
-                    selected = selectedCategory == null,
-                    onClick = { selectedCategory = null },
+                    selected = selectedCategories.isEmpty(),
+                    onClick = { selectedCategories = emptySet() },
                     label = { Text("All") },
                 )
             }
             items(BarCategory.entries) { category ->
                 FilterChip(
-                    selected = selectedCategory == category,
+                    selected = category in selectedCategories,
                     onClick = {
-                        selectedCategory = if (selectedCategory == category) null else category
+                        selectedCategories =
+                            if (category in selectedCategories) {
+                                selectedCategories - category
+                            } else {
+                                selectedCategories + category
+                            }
                     },
                     label = { Text(category.label) },
                 )
@@ -148,6 +170,6 @@ fun BrowseScreen(
 @Composable
 private fun BrowseScreenPreview() {
     MaterialTheme {
-        BrowseScreen(onBarClick = {})
+        BrowseScreen(bars = MockData.bars, onBarClick = {})
     }
 }

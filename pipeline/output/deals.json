@@ -1,0 +1,572 @@
+{
+  "generated_at": "2026-11-03T01:37:01+00:00",
+  "model": "gemini-3.5-flash-lite",
+  "prompt_version": "2",
+  "stats": {
+    "bars": 27,
+    "bars_with_deals": 4,
+    "deals": 18,
+    "dropped": 5,
+    "llm_calls": 1,
+    "cache_hits": 26
+  },
+  "bars": [
+    {
+      "place_id": "kk",
+      "name": "Kollege Klub",
+      "address": "529 N Lake St, Madison, WI 53703",
+      "website": "http://www.thekollegeklub.com",
+      "status": "no_deals_found",
+      "pages_checked": [
+        "http://www.thekollegeklub.com"
+      ],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "wandos",
+      "name": "Wando's",
+      "address": "602 University Ave, Madison, WI 53715",
+      "website": "http://www.wandosbar.com",
+      "status": "ok",
+      "pages_checked": [
+        "http://www.wandosbar.com",
+        "http://www.wandosbar.com/madison-downtown-wando-s-gameday-specials",
+        "https://wandosbar.com/-events-happenings?source=header&spot_id=301&destination=events&promotion=nba_season",
+        "http://www.wandosbar.com/madison-downtown-wando-s-events-happenings"
+      ],
+      "deals": [
+        {
+          "title": "Double Rails and Domestic Taps",
+          "description": "Enjoy $5 Double Rails, $3 Domestic Taps, $3 Green Tea Shots, and $3 Nutrls on Tuesday.",
+          "days": [
+            "Tuesday"
+          ],
+          "start_time": "19:00",
+          "end_time": "02:00",
+          "price": 5.0,
+          "evidence": "Tuesday\nNovember 3rd\n$5 Double Rails\n$3 Domestic Taps\n$3 Green Tea Shots\n$3 Nutrls\n07:00 PM - 02:00 AM",
+          "source_url": "http://www.wandosbar.com/madison-downtown-wando-s-gameday-specials"
+        },
+        {
+          "title": "New Glarus Taps and 818 Specials",
+          "description": "Enjoy $5 New Glarus Taps, $5 16oz 818 Margs, and $3 818 shots on Wednesday.",
+          "days": [
+            "Wednesday"
+          ],
+          "start_time": "15:00",
+          "end_time": "02:00",
+          "price": 5.0,
+          "evidence": "Wednesday\nNovember 4th\n$5 New Glarus Taps\n$5 16oz 818 Margs\n$3 818 shots\n03:00 PM - 02:00 AM",
+          "source_url": "http://www.wandosbar.com/madison-downtown-wando-s-gameday-specials"
+        },
+        {
+          "title": "Fishbowls and Nutrls",
+          "description": "Enjoy $12 Fishbowls, $4 Nutrl, and $5 Double BWL on Thursday.",
+          "days": [
+            "Thursday"
+          ],
+          "start_time": "15:00",
+          "end_time": "02:00",
+          "price": 12.0,
+          "evidence": "Thursday\nNovember 5th\n$12 Fishbowls $4 Nurtl $5 Double BWL\n03:00 PM - 02:00 AM",
+          "source_url": "http://www.wandosbar.com/madison-downtown-wando-s-gameday-specials"
+        },
+        {
+          "title": "Fishbowl and Titos",
+          "description": "Enjoy $20 100oz (OG) Fishbowl and $7 Double Titos on Friday.",
+          "days": [
+            "Friday"
+          ],
+          "start_time": "15:00",
+          "end_time": "02:30",
+          "price": 20.0,
+          "evidence": "Friday\nNovember 6th\n$20 100oz (OG) Fishbowl\n$7 Double Titos\n03:00 PM - 02:30 AM",
+          "source_url": "http://www.wandosbar.com/madison-downtown-wando-s-gameday-specials"
+        },
+        {
+          "title": "818 Margs and Bombs",
+          "description": "Enjoy $6 818 Margs and $4 Bombs on Saturday.",
+          "days": [
+            "Saturday"
+          ],
+          "start_time": "15:00",
+          "end_time": "02:30",
+          "price": 6.0,
+          "evidence": "Saturday\nNovember 7th\n$6 818 Margs\n$4 Bombs\n03:00 PM - 02:30 AM",
+          "source_url": "http://www.wandosbar.com/madison-downtown-wando-s-gameday-specials"
+        }
+      ],
+      "dropped": []
+    },
+    {
+      "place_id": "doubleu",
+      "name": "The Double U",
+      "address": "620 University Ave, Madison, WI",
+      "website": null,
+      "status": "no_website",
+      "pages_checked": [],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "chasers",
+      "name": "Chasers",
+      "address": "319 W Gorham St, Madison, WI",
+      "website": null,
+      "status": "no_website",
+      "pages_checked": [],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "redrock",
+      "name": "Red Rock Saloon",
+      "address": "222 W Gorham St, Madison, WI",
+      "website": null,
+      "status": "no_website",
+      "pages_checked": [],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "mondays",
+      "name": "Mondays",
+      "address": "523 State St, Madison, WI",
+      "website": null,
+      "status": "no_website",
+      "pages_checked": [],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "nittygritty",
+      "name": "The Nitty Gritty",
+      "address": "223 N Frances St, Madison, WI 53703",
+      "website": "http://www.thegritty.com",
+      "status": "no_deals_found",
+      "pages_checked": [
+        "http://www.thegritty.com",
+        "http://www.thegritty.com/specials-events/",
+        "http://www.thegritty.com/parties-private-events/",
+        "http://www.thegritty.com/charity-events/"
+      ],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "whiskeyjacks",
+      "name": "Whiskey Jack's",
+      "address": "552 State St, Madison, WI 53703",
+      "website": null,
+      "status": "no_website",
+      "pages_checked": [],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "dannys",
+      "name": "Danny's Pub",
+      "address": "320 State St, Madison, WI",
+      "website": null,
+      "status": "no_website",
+      "pages_checked": [],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "redshed",
+      "name": "Red Shed",
+      "address": "Madison, WI",
+      "website": null,
+      "status": "no_website",
+      "pages_checked": [],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "statestreetbrats",
+      "name": "State Street Brats",
+      "address": "Madison, WI",
+      "website": null,
+      "status": "no_website",
+      "pages_checked": [],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "greatdane",
+      "name": "Great Dane Pub",
+      "address": "123 E Doty St, Madison, WI 53703",
+      "website": "http://www.greatdanepub.com",
+      "status": "ok",
+      "pages_checked": [
+        "http://www.greatdanepub.com",
+        "https://www.greatdanepub.com/menu/",
+        "https://www.greatdanepub.com/eventmenu/",
+        "https://www.greatdanepub.com/dane-deals/"
+      ],
+      "deals": [
+        {
+          "title": "Sandwich and wing platters discount",
+          "description": "Get 10 percent off sandwich and wing platters.",
+          "days": [
+            "Daily"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "price": null,
+          "evidence": "Get 10% off our sandwich and wing platters and let us do the heavy lifting.",
+          "source_url": "http://www.greatdanepub.com"
+        },
+        {
+          "title": "Dane Rewards Double Points",
+          "description": "Earn 2x points as a Dane Rewards member every Monday.",
+          "days": [
+            "Monday"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "price": null,
+          "evidence": "Today (and every Monday) earn 2x points as a Dane Rewards member.",
+          "source_url": "https://www.greatdanepub.com/menu/"
+        },
+        {
+          "title": "Friday Night Fish Fry",
+          "description": "Enjoy a selection of fish fry specials every Friday.",
+          "days": [
+            "Friday"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "price": null,
+          "evidence": "Friday Night Fish Fry\nFridays only\u2026 But we think that should be clear.",
+          "source_url": "https://www.greatdanepub.com/menu/"
+        },
+        {
+          "title": "Mini Daner's Breakfast",
+          "description": "Scrambled eggs, bacon, sausage, and potatoes for kids.",
+          "days": [
+            "Saturday",
+            "Sunday"
+          ],
+          "start_time": "10:00",
+          "end_time": "14:00",
+          "price": null,
+          "evidence": "Mini Daner\u2019s Breakfast\nScrambled eggs, bacon, sausage, potatoes.\nAvailable Saturdays & Sundays 10 am\u20132 pm only",
+          "source_url": "https://www.greatdanepub.com/menu/"
+        },
+        {
+          "title": "Bacon, Egg & Cheese Sammy",
+          "description": "Breakfast sandwich with a fried egg, cheese, and crispy bacon for kids.",
+          "days": [
+            "Saturday",
+            "Sunday"
+          ],
+          "start_time": "10:00",
+          "end_time": "14:00",
+          "price": null,
+          "evidence": "Bacon, Egg & Cheese Sammy\nSandwich with a fried egg, cheese, and crispy bacon.\nAvailable Saturdays & Sundays 10 am\u20132 pm only",
+          "source_url": "https://www.greatdanepub.com/menu/"
+        },
+        {
+          "title": "Double Rewards Points",
+          "description": "Every Monday, earn 2x points as a Dane Rewards member.",
+          "days": [
+            "Monday"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "price": null,
+          "evidence": "Every Monday, earn 2x points as a Dane Rewards member.",
+          "source_url": "https://www.greatdanepub.com/dane-deals/"
+        },
+        {
+          "title": "Nacho Tuesday",
+          "description": "$10 Nachos plus $8 margs. All day.",
+          "days": [
+            "Tuesday"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "price": 10.0,
+          "evidence": "$10 Nachos plus $8 margs. All day.",
+          "source_url": "https://www.greatdanepub.com/dane-deals/"
+        },
+        {
+          "title": "Wing Night",
+          "description": "15 Wings & 2 Pints. Only $25. Now available all day.",
+          "days": [
+            "Wednesday"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "price": 25.0,
+          "evidence": "15 Wings & 2 Pints. Only $25. Now available all day.",
+          "source_url": "https://www.greatdanepub.com/dane-deals/"
+        },
+        {
+          "title": "To-Go Beer Specials",
+          "description": "Grab some $5 Crowlers and $10 Growlers.",
+          "days": [
+            "Thursday"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "price": 5.0,
+          "evidence": "Grab some $5 Crowlers and $10 Growlers.",
+          "source_url": "https://www.greatdanepub.com/dane-deals/"
+        },
+        {
+          "title": "Pitcher Special",
+          "description": "Every Friday, grab $9 pitchers all day.",
+          "days": [
+            "Friday"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "price": 9.0,
+          "evidence": "Every Friday, grab $9 pitchers all day.",
+          "source_url": "https://www.greatdanepub.com/dane-deals/"
+        },
+        {
+          "title": "Brunch Happy Hour",
+          "description": "Get $5 flagship 20oz. pints, $5 beignets, $4 rail drinks and $4 house wine.",
+          "days": [
+            "Saturday",
+            "Sunday"
+          ],
+          "start_time": "10:00",
+          "end_time": "12:00",
+          "price": 5.0,
+          "evidence": "From 10 a.m. \u2013 noon, get $5 flagship 20oz. pints, $5 beignets, $4 rail drinks and $4 house wine.",
+          "source_url": "https://www.greatdanepub.com/dane-deals/"
+        }
+      ],
+      "dropped": [
+        "'Daily Dane Deals': evidence not found on page (possible hallucination)"
+      ]
+    },
+    {
+      "place_id": "citybar",
+      "name": "City Bar",
+      "address": "636 State St, Madison, WI 53703",
+      "website": "http://www.citybarmadison.com",
+      "status": "no_deals_found",
+      "pages_checked": [
+        "http://www.citybarmadison.com",
+        "http://www.citybarmadison.com/drinks.html",
+        "http://www.citybarmadison.com/events.html"
+      ],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "nicks",
+      "name": "Nick's Bar & Restaurant",
+      "address": "226 State St, Madison, WI 53703",
+      "website": "http://www.nicksrestaurantmadison.com",
+      "status": "no_deals_found",
+      "pages_checked": [
+        "http://www.nicksrestaurantmadison.com"
+      ],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "coopers",
+      "name": "The Coopers Tavern",
+      "address": "20 W Mifflin St, Madison, WI 53703",
+      "website": "http://www.thecooperstavern.com",
+      "status": "ok",
+      "pages_checked": [
+        "http://www.thecooperstavern.com",
+        "http://www.thecooperstavern.com/menus/",
+        "http://www.thecooperstavern.com/menus"
+      ],
+      "deals": [
+        {
+          "title": "Happy Hour Appetizers",
+          "description": "Appetizers $2 Off during Happy Hour.",
+          "days": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "start_time": "14:00",
+          "end_time": "17:00",
+          "price": null,
+          "evidence": "Happy Hour\nMonday - Friday 2pm - 5pm (dine in only)\nAppetizers $2 Off",
+          "source_url": "http://www.thecooperstavern.com"
+        }
+      ],
+      "dropped": [
+        "'Happy Hour Draft Beer': evidence not found on page (possible hallucination)",
+        "'Happy Hour Craft Cocktails': evidence not found on page (possible hallucination)",
+        "'Happy Hour Bottles of Wine': evidence not found on page (possible hallucination)",
+        "'Happy Hour Growlers': evidence not found on page (possible hallucination)"
+      ]
+    },
+    {
+      "place_id": "rigby",
+      "name": "The Rigby Pub",
+      "address": "119 E Main St, Madison, WI 53703",
+      "website": "http://www.therigbypub.com",
+      "status": "no_deals_found",
+      "pages_checked": [
+        "http://www.therigbypub.com",
+        "https://www.therigbypub.com/drink-menu-1",
+        "https://www.therigbypub.com/events-calendar",
+        "https://www.therigbypub.com/event-venues"
+      ],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "gennas",
+      "name": "Genna's Cocktail Lounge",
+      "address": "105 W Main St, Madison, WI 53703",
+      "website": "http://www.gennaslounge.com",
+      "status": "ok",
+      "pages_checked": [
+        "http://www.gennaslounge.com"
+      ],
+      "deals": [
+        {
+          "title": "Happy Hour",
+          "description": "Happy hour cocktail after work.",
+          "days": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+            "Sunday"
+          ],
+          "start_time": "16:30",
+          "end_time": "18:30",
+          "price": null,
+          "evidence": "Happy Hour\n4:30PM - 6:30PM",
+          "source_url": "http://www.gennaslounge.com"
+        }
+      ],
+      "dropped": []
+    },
+    {
+      "place_id": "paradise",
+      "name": "Paradise Lounge",
+      "address": "119 W Main St, Madison, WI 53703",
+      "website": "http://www.thenewparadiselounge.com",
+      "status": "blocked_or_unreachable",
+      "pages_checked": [],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "brocach",
+      "name": "Brocach Irish Pub",
+      "address": "7 W Main St, Madison, WI 53703",
+      "website": null,
+      "status": "no_website",
+      "pages_checked": [],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "silverdollar",
+      "name": "Silver Dollar Tavern",
+      "address": "117 W Mifflin St, Madison, WI 53703",
+      "website": null,
+      "status": "no_website",
+      "pages_checked": [],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "buckbadger",
+      "name": "Buck & Badger",
+      "address": "115 State St, Madison, WI 53703",
+      "website": null,
+      "status": "no_website",
+      "pages_checked": [],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "madhatters",
+      "name": "Madhatters Bar",
+      "address": "322 W Gorham St, Madison, WI 53703",
+      "website": null,
+      "status": "no_website",
+      "pages_checked": [],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "segredo",
+      "name": "Segredo",
+      "address": "624 University Ave, Madison, WI 53715",
+      "website": "http://www.segredomadison.com",
+      "status": "no_deals_found",
+      "pages_checked": [
+        "http://www.segredomadison.com"
+      ],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "badgerland",
+      "name": "Badgerland Bar & Grill",
+      "address": "525 W Johnson St, Madison, WI 53703",
+      "website": "http://badgerlandbarandgrill.com",
+      "status": "no_deals_found",
+      "pages_checked": [
+        "http://badgerlandbarandgrill.com"
+      ],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "localtavern",
+      "name": "Local Tavern",
+      "address": "102 King St, Madison, WI 53703",
+      "website": null,
+      "status": "no_website",
+      "pages_checked": [],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "upnorth",
+      "name": "Up North",
+      "address": "514 E Wilson St, Madison, WI 53703",
+      "website": "http://upnorthbarmadison.com",
+      "status": "no_deals_found",
+      "pages_checked": [
+        "http://upnorthbarmadison.com",
+        "https://upnorthbarmadison.com/specials/",
+        "https://upnorthbarmadison.com/events/"
+      ],
+      "deals": [],
+      "dropped": []
+    },
+    {
+      "place_id": "comebackin",
+      "name": "Come Back In",
+      "address": "508 E Wilson St, Madison, WI 53703",
+      "website": "http://www.comebackintavern.com",
+      "status": "no_deals_found",
+      "pages_checked": [
+        "http://www.comebackintavern.com",
+        "https://comebackintavern.com/events/category/events/",
+        "https://comebackintavern.com/events/",
+        "https://comebackintavern.com/menu/"
+      ],
+      "deals": [],
+      "dropped": []
+    }
+  ]
+}

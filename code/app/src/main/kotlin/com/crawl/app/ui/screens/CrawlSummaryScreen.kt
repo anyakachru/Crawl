@@ -2,7 +2,9 @@ package com.crawl.app.ui.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Share
@@ -32,9 +34,10 @@ fun CrawlSummaryScreen(
     ) { paddingValues ->
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .padding(paddingValues)
                 .padding(16.dp)
+                .verticalScroll(rememberScrollState())
         ) {
             // Completion Banner
             Card(
@@ -71,12 +74,10 @@ fun CrawlSummaryScreen(
             // Stats Metrics
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 MetricCard(label = "Bars Visited", value = "2 / 3", modifier = Modifier.weight(1f))
-                Spacer(modifier = Modifier.width(8.dp))
                 MetricCard(label = "Total Time", value = "2.5 hrs", modifier = Modifier.weight(1f))
-                Spacer(modifier = Modifier.width(8.dp))
                 MetricCard(label = "Est. Spend", value = "$35.00", modifier = Modifier.weight(1f))
             }
 
@@ -95,7 +96,7 @@ fun CrawlSummaryScreen(
             SummaryStopRow("2. State Street Brats", "Completed • 60 mins", isDone = true)
             SummaryStopRow("3. Kollege Klub", "Next Stop • Planned 90 mins", isDone = false)
 
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(32.dp))
 
             // Share & Navigation Buttons
             Row(

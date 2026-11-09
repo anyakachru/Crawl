@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.crawl.app.data.Bar
 import com.crawl.app.data.BarCategory
 import com.crawl.app.data.MockData
 import com.crawl.app.ui.components.BarListCard
@@ -46,6 +47,7 @@ import com.crawl.app.ui.components.BarListCard
 
 @Composable
 fun BrowseScreen(
+    bars: List<Bar>,
     onBarClick: (barId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -54,8 +56,21 @@ fun BrowseScreen(
         mutableStateOf(emptySet<BarCategory>())
     }
 
-    val results = remember(query, selectedCategories) {
-        MockData.searchBars(query, selectedCategories)
+    val results = remember(bars, query, selectedCategories) {
+        val q = query.trim().lowercase()
+        bars.filter { bar ->
+            val matchesCategory =
+                selectedCategories.isEmpty() || bar.categories.any { it in selectedCategories }
+
+            val matchesQuery =
+                q.isEmpty() ||
+                bar.name.lowercase().contains(q) ||
+                bar.address.lowercase().contains(q) ||
+                bar.popularDrinks.any { it.lowercase().contains(q) } ||
+                bar.categories.any { it.label.lowercase().contains(q) }
+
+            matchesCategory && matchesQuery
+        }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -155,6 +170,6 @@ fun BrowseScreen(
 @Composable
 private fun BrowseScreenPreview() {
     MaterialTheme {
-        BrowseScreen(onBarClick = {})
+        BrowseScreen(bars = MockData.bars, onBarClick = {})
     }
 }

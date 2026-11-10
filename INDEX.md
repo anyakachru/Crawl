@@ -16,7 +16,7 @@ Start here, then read only the files relevant to your task.
 
 | File | Its Job | First Due |Status|
 |------|---------|-----------|-------|
-| [docs/CONVENTIONS](./docs/CONVENTIONS.md) | How the team writes code, documents, and merges changes | M1 |[In Progress]
+| [docs/CONVENTIONS](./docs/CONVENTIONS.md) | How the team writes code, documents, and merges changes | M1 |[Completed]
 | [docs/ROLES](./docs/ROLES.md) | Who serves as Coordinator and Product Owner at each milestone | M1 | [Completed]
 | [docs/TESTING](./docs/TESTING.md) | How each acceptance criterion is verified, and the results | |[In Progress] |
 

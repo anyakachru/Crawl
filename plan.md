@@ -56,6 +56,7 @@ Align these with the project deadlines on Canvas.
 |T-04|Add/Remove Bar||kachru|
 |T-08|UI for Main Crawl Planning Screens|AC-|kachru|
 |T-22|Notifications Page|AC-|kachru|
+|T-18|New Create Crawl Button||kachru|
 |T-11|Browse live-data integration (Browse consumes shared BarsViewModel bar list, preserves live search/category filtering)|AC-05|Nishka Shah|
 
 Move tasks here when they are merged. Record AI assistance for each task as required by the CS407 Use of Generative AI Policy; cite AI-assisted code in the code itself using the policy's required format.

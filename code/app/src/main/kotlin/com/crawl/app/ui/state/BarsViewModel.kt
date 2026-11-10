@@ -28,7 +28,9 @@ import kotlinx.coroutines.launch
  * If MAPS_API_KEY is set in local.properties we load live bars from Google
  * Places. Otherwise (or if Places fails) we use MockData.
  */
-/* Generated with the assistance of Claude Code */ // used to help debug parts of this file
+ //Generated with the assistance of gemeni */ // used to helped wiht connecting the mockdata to the
+ // viewmodel, comments, and getting the shared state for bars across the whole app. Used to
+ //debug and restucutre code once finshed to give polish look and easy readablity
 class BarsViewModel(application: Application) : AndroidViewModel(application) {
 
     val isUsingLiveData: Boolean = BuildConfig.MAPS_API_KEY.isNotBlank()

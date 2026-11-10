@@ -3,14 +3,16 @@ package com.crawl.app.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +34,31 @@ fun ProfileScreen(
 ) {
     val user = MockData.currentUser
 
+    var showAccount by rememberSaveable { mutableStateOf(false) }
+    var displayName by rememberSaveable { mutableStateOf(user.displayName) }
+    var username by rememberSaveable { mutableStateOf(user.username) }
+    // UserProfile has no email yet, so start from a placeholder
+    var email by rememberSaveable { mutableStateOf("${user.username.removePrefix("@")}@wisc.edu") }
+    var avatarUri by rememberSaveable { mutableStateOf<String?>(null) }
+
+    if (showAccount) {
+        AccountSheet(
+            displayName = displayName,
+            username = username,
+            email = email,
+            avatarUri = avatarUri,
+            onSave = { newName, newUsername, newEmail, newAvatarUri ->
+                displayName = newName
+                username = newUsername
+                email = newEmail
+                avatarUri = newAvatarUri
+                showAccount = false
+            },
+            onLogOut = { showAccount = false },
+            onDismiss = { showAccount = false },
+        )
+    }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -46,8 +73,9 @@ fun ProfileScreen(
     ) {
         item {
             ProfileHeader(
-                displayName = user.displayName,
-                username = user.username
+                displayName = displayName,
+                username = username,
+                avatarUri = avatarUri
             )
         }
 
@@ -125,7 +153,7 @@ fun ProfileScreen(
                         containerColor = MaterialTheme.colorScheme.surface
                     )
                 ) {
-                    SettingsRow("Account")
+                    SettingsRow("Account", onClick = { showAccount = true })
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
                     SettingsRow("Notifications", onClick = onNotificationsClick)
@@ -144,7 +172,8 @@ fun ProfileScreen(
 @Composable
 private fun ProfileHeader(
     displayName: String,
-    username: String
+    username: String,
+    avatarUri: String?
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -159,22 +188,7 @@ private fun ProfileHeader(
 
         Spacer(modifier = Modifier.height(22.dp))
 
-        Surface(
-            modifier = Modifier.size(92.dp),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primary
-        ) {
-            Box(
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = "Profile picture",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(46.dp)
-                )
-            }
-        }
+        ProfileAvatar(imageUri = avatarUri, size = 92.dp)
 
         Spacer(modifier = Modifier.height(14.dp))
 
@@ -188,7 +202,7 @@ private fun ProfileHeader(
         Spacer(modifier = Modifier.height(3.dp))
 
         Text(
-            text = "@$username",
+            text = "@${username.removePrefix("@")}",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp
         )

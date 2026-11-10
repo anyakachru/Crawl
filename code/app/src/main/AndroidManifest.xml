@@ -9,6 +9,8 @@
     <application
         android:allowBackup="true"
         android:label="Crawl"
+        android:icon="@drawable/icon"
+        android:roundIcon="@drawable/icon"
         android:supportsRtl="true">
 
         <!-- Filled in from MAPS_API_KEY in local.properties (see app/build.gradle.kts) -->

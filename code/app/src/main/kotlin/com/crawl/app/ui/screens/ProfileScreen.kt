@@ -33,6 +33,7 @@ fun ProfileScreen(
     onSavedCrawlClick: (crawlId: String) -> Unit = {},
     onFavoriteBarClick: (barId: String) -> Unit = {},
     onNotificationsClick: () -> Unit = {},
+    onCameraClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     favoriteBars: List<Bar> = MockData.favoriteBars(),
     authViewModel: AuthViewModel = viewModel(),
@@ -186,6 +187,9 @@ fun ProfileScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
                     SettingsRow("Notifications", onClick = onNotificationsClick)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
+
+                    SettingsRow("Camera", onClick = onCameraClick)
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
                     SettingsRow("Accessibility")

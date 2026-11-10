@@ -95,6 +95,7 @@ fun CrawlNavHost(
                 onSavedCrawlClick = { crawlId -> navController.navigate(Routes.crawlPlanner(crawlId)) },
                 onFavoriteBarClick = openBar,
                 onNotificationsClick = { navController.navigate(Routes.NOTIFICATIONS) },
+                onCameraClick = { navController.navigate(Routes.CAMERA) },
                 favoriteBars = bars.filter { it.id in favoriteBarIds },
             )
         }

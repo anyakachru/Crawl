@@ -35,7 +35,7 @@ fun dealsForBar(bar: Bar, liveDeals: List<LiveDeal>): List<Deal> {
     val matches = liveDeals.filter { deal ->
         deal.barId == bar.id || namesMatch(name, simplifyName(deal.barName))
     }
-    if (matches.isEmpty()) return MockData.dealsForBar(bar.id)
+    if (matches.isEmpty()) return emptyList()
     return matches.map { it.toAppDeal(bar.id) }
 }
 

@@ -48,6 +48,9 @@
 | US-03 | As a student choosing between bars, I want to see a bar's crowd level, wait time, hours, deals, and reviews so that I can avoid long lines and pick the best deal. | Must have |
 | US-04 | As a student who walks everywhere, I want to see bars on a map and report how crowded a bar is so that I can plan a walkable route and help others know where's busy. | Should have |
 | US-05 | As a student planning with friends, I want to build an ordered crawl, review it afterward, and save favorite bars to my profile so that my group stays on the same plan and I can repeat good nights. | Should have |
+| US-06 | As a student using the app, I want to edit my name, username, email, and profile picture so that my profile shows who I am to my friends. | Should have |
+| US-07 | As a student on a crawl, I want the app to track my location live, drawing my path on the map (visited vs. not yet visited in different colors) and timing how long I spend at each bar, so that I can see my progress and keep the crawl on schedule. | Should have |
+| US-08 | As a student looking for deals, I want accurate deals that come straight from the bars and stay up to date with what each bar is offering that day, so that I can trust the deals I see when choosing where to go. | Nice to have |
 
 ## 3. Acceptance Criteria
 

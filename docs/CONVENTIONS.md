@@ -39,10 +39,9 @@ Write short, imperative messages that describe the change: `Add task detail scre
 ## Code Style
 
 - Follow the official style guide for your language: [e.g., [Kotlin coding conventions](https://kotlinlang.org/docs/coding-conventions.html) or [Effective Dart](https://dart.dev/effective-dart/style)].
-- [Naming rules, e.g., `PascalCase` for classes and UI components; `camelCase` for functions and variables.]
+- camelCase usage for variables and functions
 - Keep business logic out of UI code; place it in state holders (e.g., ViewModels) or repositories.
 - Keep user-facing text in resource files [e.g., `strings.xml`], not hard-coded in UI code.
-- [Add any team-specific conventions.]
 
 ## Working with AI Assistants
 

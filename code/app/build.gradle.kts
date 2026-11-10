@@ -1,3 +1,4 @@
+//used gemeni to comment
 import java.util.Properties
 
 plugins {
@@ -38,9 +39,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        /* Generated with the assistance of Claude Code */
-        // Makes the key available to AndroidManifest.xml (Maps SDK) and to
-        // Kotlin code as BuildConfig.MAPS_API_KEY (Places SDK).
+
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
         buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
     }
@@ -52,7 +51,7 @@ android {
 
     buildFeatures {
         compose = true // Enables Jetpack Compose support
-        /* Generated with the assistance of Claude Code */
+
         buildConfig = true // Generates BuildConfig.MAPS_API_KEY
     }
 }
@@ -80,8 +79,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.2")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.2")
 
-    /* Generated with the assistance of Claude Code */
-    // Google Maps (map + pins) and Places (live Madison bar data)
+
     implementation(libs.maps.compose)
     implementation(libs.places)
     implementation(libs.kotlinx.coroutines.play.services)

@@ -13,7 +13,7 @@ mapsCompose = "6.4.1"
 places = "4.1.0"
 coil = "2.7.0"
 coroutinesPlayServices = "1.9.0"
-firebaseBom = "35.1.0"
+firebaseBom = "33.10.0"
 googleServices = "4.5.0"
 
 [libraries]
@@ -24,6 +24,7 @@ androidx-activity-compose = { group = "androidx.activity", name = "activity-comp
 # Firebase (Firestore = live deals from the LLM pipeline)
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore" }
+firebase-auth = { module = "com.google.firebase:firebase-auth" }
 
 # Compose (Versions managed automatically via compose-bom)
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }

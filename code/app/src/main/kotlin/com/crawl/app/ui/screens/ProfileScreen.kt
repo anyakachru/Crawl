@@ -23,6 +23,10 @@ import androidx.compose.ui.unit.sp
 import com.crawl.app.data.Bar
 import com.crawl.app.data.MockData
 import androidx.compose.foundation.background
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.crawl.app.ui.components.AuthDialog
+import com.crawl.app.ui.state.AuthViewModel
 
 @Composable
 fun ProfileScreen(
@@ -31,15 +35,33 @@ fun ProfileScreen(
     onNotificationsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     favoriteBars: List<Bar> = MockData.favoriteBars(),
+    authViewModel: AuthViewModel = viewModel(),
 ) {
     val user = MockData.currentUser
+    val currentUser by authViewModel.currentUser.collectAsState()
 
     var showAccount by rememberSaveable { mutableStateOf(false) }
-    var displayName by rememberSaveable { mutableStateOf(user.displayName) }
-    var username by rememberSaveable { mutableStateOf(user.username) }
-    // UserProfile has no email yet, so start from a placeholder
-    var email by rememberSaveable { mutableStateOf("${user.username.removePrefix("@")}@wisc.edu") }
+    var showAuthDialog by rememberSaveable { mutableStateOf(false) }
+
+    val activeDisplayName = currentUser?.displayName?.ifBlank { null } ?: user.displayName
+    val activeEmail = currentUser?.email ?: if (currentUser?.isAnonymous == true) "Guest User" else "${user.username.removePrefix("@")}@wisc.edu"
+    val activeUsername = if (currentUser != null && !currentUser!!.isAnonymous && currentUser?.email != null) {
+        "@" + currentUser?.email?.substringBefore("@").orEmpty()
+    } else {
+        user.username
+    }
+
+    var displayName by rememberSaveable(activeDisplayName) { mutableStateOf(activeDisplayName) }
+    var username by rememberSaveable(activeUsername) { mutableStateOf(activeUsername) }
+    var email by rememberSaveable(activeEmail) { mutableStateOf(activeEmail) }
     var avatarUri by rememberSaveable { mutableStateOf<String?>(null) }
+
+    if (showAuthDialog) {
+        AuthDialog(
+            authViewModel = authViewModel,
+            onDismiss = { showAuthDialog = false },
+        )
+    }
 
     if (showAccount) {
         AccountSheet(
@@ -54,7 +76,10 @@ fun ProfileScreen(
                 avatarUri = newAvatarUri
                 showAccount = false
             },
-            onLogOut = { showAccount = false },
+            onLogOut = {
+                authViewModel.signOut()
+                showAccount = false
+            },
             onDismiss = { showAccount = false },
         )
     }
@@ -153,7 +178,11 @@ fun ProfileScreen(
                         containerColor = MaterialTheme.colorScheme.surface
                     )
                 ) {
-                    SettingsRow("Account", onClick = { showAccount = true })
+                    if (currentUser != null) {
+                        SettingsRow("Account", onClick = { showAccount = true })
+                    } else {
+                        SettingsRow("Sign In / Register", onClick = { showAuthDialog = true })
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
                     SettingsRow("Notifications", onClick = onNotificationsClick)

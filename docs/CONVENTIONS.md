@@ -25,13 +25,14 @@
 ## Git Workflow
 
 - `main` must always build. Do not commit directly to `main`.
-- Create one branch per task, named with its task/work item ID & your name: `feature/T-03-add-task-name`, `fix/T-07-empty-list-crash-name`.
+- Create one branch per task, named with its task/work item ID & your name: `feature/T-03-add-task-name-your-name`, `fix/T-07-empty-list-crash-name-your-name`.
 - Merge into `main` through a **merge request** reviewed by at least one other team member.
 - Each merge request description states:
   - the task it completes (e.g., `T-03`),
-  - the acceptance criteria it implements (e.g., `AC-01, AC-02`), and
+  - the acceptance criteria it implements (e.g., `AC-01, AC-02`), 
+  - the work issue number it relates to (e.g., "#25"), and
   - how it was verified.
-
+- Add task completion to plan.md in Done tasks.
 ## Commit Messages
 
 Write short, imperative messages that describe the change: `Add task detail screen`, `Fix crash when list is empty`.

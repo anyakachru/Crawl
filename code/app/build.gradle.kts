@@ -5,6 +5,12 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Firebase: only when code/app/google-services.json exists (it's gitignored).
+// Without it the app still builds and simply shows mock deals.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 /* Generated with the assistance of Claude Code */
 // The Google Maps / Places API key lives in code/local.properties, which is
 // gitignored so the key is never committed. Add a line like:
@@ -82,6 +88,10 @@ dependencies {
 
     // Loads bar photos from a URL
     implementation(libs.coil.compose)
+
+    // Firebase Firestore: live deals published by the LLM pipeline
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.firestore)
 
     // CameraX
     implementation("androidx.camera:camera-camera2:1.3.1")

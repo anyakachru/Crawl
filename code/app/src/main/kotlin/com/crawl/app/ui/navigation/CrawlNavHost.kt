@@ -7,11 +7,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.crawl.app.data.dealsForBar
 import com.crawl.app.ui.screens.BarDetailsScreen
 import com.crawl.app.ui.screens.BrowseScreen
 import com.crawl.app.ui.screens.CameraScreen
@@ -22,6 +24,7 @@ import com.crawl.app.ui.screens.HomeScreen
 import com.crawl.app.ui.screens.NotificationScreen
 import com.crawl.app.ui.screens.ProfileScreen
 import com.crawl.app.ui.state.BarsViewModel
+import com.crawl.app.ui.state.DealsViewModel
 import androidx.compose.material3.Text
 
 @Composable
@@ -34,6 +37,10 @@ fun CrawlNavHost(
 
     val bars by barsViewModel.bars.collectAsStateWithLifecycle()
     val favoriteBarIds by barsViewModel.favoriteBarIds.collectAsStateWithLifecycle()
+
+    // Live deals from Firestore (published weekly by the LLM pipeline)
+    val dealsViewModel: DealsViewModel = viewModel()
+    val liveDeals by dealsViewModel.liveDeals.collectAsStateWithLifecycle()
 
     NavHost(
         navController = navController,
@@ -51,7 +58,7 @@ fun CrawlNavHost(
         }
 
         composable(Routes.BROWSE) {
-            BrowseScreen(bars = bars, onBarClick = openBar)
+            BrowseScreen(bars = bars, onBarClick = openBar, liveDeals = liveDeals)
         }
 
         composable(Routes.MAP) {
@@ -114,6 +121,7 @@ fun CrawlNavHost(
                     bar = bar,
                     isFavorite = bar.id in favoriteBarIds,
                     photoUrls = photoUrls,
+                    deals = dealsForBar(bar, liveDeals),
                     onBack = { navController.popBackStack() },
                     onToggleFavorite = { barsViewModel.toggleFavorite(bar.id) },
                     onReportCrowd = { level -> barsViewModel.reportCrowd(bar.id, level) },

@@ -53,8 +53,10 @@ def main() -> None:
 
     s = output["stats"]
     print(
-        f"\nDone: {s['deals']} deals from {s['bars_with_deals']}/{s['bars']} bars, "
-        f"{s['dropped']} dropped by validation, {s['llm_calls']} LLM calls, {s['cache_hits']} cache hits."
+        f"\nDone: {s['deals']} deals and {s.get('events', 0)} events from {s['bars_with_deals']}/{s['bars']} bars, "
+        f"hours for {s.get('bars_with_hours', 0)} bars, "
+        f"{s['dropped']} dropped by validation, {s.get('media_read', 0)} images/PDFs read, "
+        f"{s['llm_calls']} LLM calls, {s['cache_hits']} cache hits."
     )
     print(f"Saved to {config.OUTPUT_PATH}")
 

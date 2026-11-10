@@ -29,10 +29,18 @@ MADISON_NORTHEAST = (43.0820, -89.3780)
 USER_AGENT = "CrawlAppBot/1.0 (UW-Madison CS407 student project)"
 SECONDS_BETWEEN_REQUESTS = 2.0
 REQUEST_TIMEOUT_SECONDS = 15
-MAX_EXTRA_PAGES_PER_BAR = 3          # homepage + up to 3 specials/events/menu pages
+MAX_EXTRA_PAGES_PER_BAR = 4          # deal/event links followed from each page
+MAX_PAGES_PER_BAR = 12               # total pages read per bar (homepage included)
+MAX_LINK_DEPTH = 2                   # homepage -> specials page -> location/day pages
 MAX_PAGE_CHARS = 12_000              # trim long pages before sending to the LLM
+
+# Specials posted as pictures or PDFs (common on BentoBox/Squarespace bar sites)
+MAX_MEDIA_PER_PAGE = 3               # deal-looking images/PDFs read per page
+MAX_MEDIA_PER_BAR = 6                # ...and per bar
+MAX_MEDIA_BYTES = 8_000_000          # skip files bigger than 8 MB
+OCR_VERSION = "1"                    # bump if you change the image-transcription prompt
 LLM_TIMEOUT_SECONDS = 180            # newer models can take a while to answer
 LLM_SECONDS_BETWEEN_CALLS = 4.0      # space out Gemini calls to stay under free-tier limits
 
 # Bump this when you change the LLM prompt, so cached answers are redone.
-PROMPT_VERSION = "2"
+PROMPT_VERSION = "5"   # 5 = deals + events + opening hours, filtered to this bar's address

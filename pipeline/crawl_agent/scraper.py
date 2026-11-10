@@ -4,7 +4,9 @@ Step 2 of the agent: visit a bar's website politely and pull out readable text.
 - Checks robots.txt before every page (skips pages the site asks bots not to visit)
 - Waits between requests to the same site
 - Follows only same-site links that look like specials / happy hour / events / menu pages
+- Finds images/PDFs that look like specials flyers, so Gemini can read the text in them
 """
+import re
 import time
 from urllib.parse import urljoin, urlparse
 from urllib.robotparser import RobotFileParser
@@ -16,9 +18,22 @@ from . import config
 
 # Words that suggest a link leads to deals. Higher score = more likely.
 LINK_KEYWORDS = {
-    "special": 5, "happy": 5, "deal": 4, "drink": 3, "event": 3,
-    "promo": 3, "menu": 2, "calendar": 2, "weekly": 2, "night": 1,
+    "special": 5, "happy": 5, "deal": 4, "trivia": 4, "karaoke": 4, "drink": 3, "event": 3,
+    "promo": 3, "music": 3, "entertainment": 3, "menu": 2, "calendar": 2, "weekly": 2,
+    "hour": 2, "night": 1,
 }
+
+# Links that look deal-ish but never are (they'd use up the page limit).
+SKIP_LINK_WORDS = (
+    "private", "parties", "party-", "gift", "career", "job", "employ", "order-online", "order online",
+    "reservation", "catering", "charity", "donation", "login", "press", "contact", "privacy", "accessib",
+)
+
+# Words in an image's name / alt text (or a PDF link) that suggest it shows specials.
+MEDIA_KEYWORDS = ("special", "drink", "happy", "deal", "menu", "trivia", "event", "hour", "promo",
+                  "weekly", "night", "calendar", "flyer", "karaoke", "music")
+SKIP_MEDIA_WORDS = ("logo", "icon", "favicon", "sprite", "avatar", "placeholder", "badge")
+IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
 
 
 def html_to_text(html: str) -> str:
@@ -42,12 +57,49 @@ def find_deal_links(html: str, base_url: str, limit: int = config.MAX_EXTRA_PAGE
         parsed = urlparse(url)
         if parsed.scheme not in ("http", "https") or parsed.netloc.removeprefix("www.") != site:
             continue
-        if url.rstrip("/") == base_url.rstrip("/"):
+        if url.rstrip("/") == base_url.rstrip("/") or parsed.path.lower().endswith(".pdf"):
             continue
         haystack = (a.get_text(" ") + " " + parsed.path).lower()
+        if any(re.search(rf"\b{re.escape(word)}", haystack) for word in SKIP_LINK_WORDS):
+            continue  # matches at the start of a word, so "press" skips /press but not "espresso"
         score = sum(points for word, points in LINK_KEYWORDS.items() if word in haystack)
         if score > 0:
             scored[url] = max(score, scored.get(url, 0))
+
+    return sorted(scored, key=lambda u: -scored[u])[:limit]
+
+
+def find_deal_media(html: str, base_url: str, limit: int = config.MAX_MEDIA_PER_PAGE) -> list[str]:
+    """
+    Images and PDFs on the page that probably show specials or events
+    (e.g. ".../downtowndrinkspecials.jpg"). Images may be on another host (CDNs).
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    scored: dict[str, int] = {}
+
+    def consider(url: str, words: str) -> None:
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https"):
+            return
+        haystack = (words + " " + parsed.path).lower()
+        if any(w in haystack for w in SKIP_MEDIA_WORDS):
+            return
+        score = sum(1 for w in MEDIA_KEYWORDS if w in haystack)
+        if score > 0:
+            scored[url] = max(score, scored.get(url, 0))
+
+    for img in soup.find_all("img"):
+        src = img.get("src") or img.get("data-src") or (img.get("srcset") or "").split(" ")[0]
+        if not src or src.startswith("data:"):
+            continue
+        url = urljoin(base_url, src)
+        if urlparse(url).path.lower().endswith(IMAGE_EXTENSIONS):
+            consider(url, img.get("alt") or "")
+
+    for a in soup.find_all("a", href=True):
+        url = urljoin(base_url, a["href"]).split("#")[0]
+        if urlparse(url).path.lower().endswith(".pdf"):
+            consider(url, a.get_text(" "))
 
     return sorted(scored, key=lambda u: -scored[u])[:limit]
 
@@ -79,20 +131,38 @@ class PoliteFetcher:
         parser = self._robots[root]
         return parser is None or parser.can_fetch(config.USER_AGENT, url)
 
-    def get(self, url: str) -> str | None:
-        """Page HTML, or None if blocked by robots.txt / not HTML / request failed."""
-        if not self.allowed(url):
-            return None
+    def _wait_turn(self, url: str) -> None:
         host = urlparse(url).netloc
         wait = self.delay - (time.monotonic() - self._last_request.get(host, 0.0))
         if wait > 0:
             time.sleep(wait)
+        self._last_request[host] = time.monotonic()
+
+    def get(self, url: str) -> str | None:
+        """Page HTML, or None if blocked by robots.txt / not HTML / request failed."""
+        if not self.allowed(url):
+            return None
+        self._wait_turn(url)
         try:
             resp = self.session.get(url, timeout=config.REQUEST_TIMEOUT_SECONDS)
         except requests.RequestException:
             return None
-        finally:
-            self._last_request[host] = time.monotonic()
         if resp.status_code != 200 or "html" not in resp.headers.get("Content-Type", ""):
             return None
         return resp.text
+
+    def get_media(self, url: str) -> tuple[bytes, str] | None:
+        """(file bytes, mime type) for an image or PDF, or None if blocked / too big / not media."""
+        if not self.allowed(url):
+            return None
+        self._wait_turn(url)
+        try:
+            resp = self.session.get(url, timeout=config.REQUEST_TIMEOUT_SECONDS)
+        except requests.RequestException:
+            return None
+        mime = resp.headers.get("Content-Type", "").split(";")[0].strip().lower()
+        if resp.status_code != 200 or not (mime.startswith("image/") or mime == "application/pdf"):
+            return None
+        if mime in ("image/svg+xml", "image/gif") or len(resp.content) > config.MAX_MEDIA_BYTES:
+            return None
+        return resp.content, mime

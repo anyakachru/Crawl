@@ -77,3 +77,86 @@ def test_price_must_appear_in_evidence():
     kept, _ = clean_deals(raw, page, "u")
     prices = {d["title"]: d["price"] for d in kept}
     assert prices == {"Platters": None, "Pitchers": 9.0, "Kids breakfast": None}
+
+# --- events ---
+from datetime import date
+
+from crawl_agent.validate import clean_events, dedupe_events
+
+TODAY = date(2026, 11, 9)
+EVENT_PAGE = """Tuesday Trivia every week at 8pm, free to play!
+Live music: The Madtown Band, Nov 14 at 9pm, $10 cover
+Karaoke Thursdays 9pm-1am"""
+
+
+def test_recurring_event_is_kept():
+    raw = [{"title": "Tuesday Trivia", "type": "trivia", "days": ["Tuesdays"], "date": None,
+            "start_time": "8pm", "evidence": "Tuesday Trivia every week at 8pm"}]
+    kept, dropped = clean_events(raw, EVENT_PAGE, "u", TODAY)
+    assert not dropped
+    assert kept[0]["days"] == ["Tuesday"] and kept[0]["date"] is None and kept[0]["start_time"] == "20:00"
+
+
+def test_one_time_event_keeps_date_and_cover():
+    raw = [{"title": "The Madtown Band", "type": "live_music", "days": [], "date": "2026-11-14",
+            "start_time": "21:00", "price": 10, "evidence": "Live music: The Madtown Band, Nov 14 at 9pm, $10 cover"}]
+    kept, _ = clean_events(raw, EVENT_PAGE, "u", TODAY)
+    assert kept[0]["date"] == "2026-11-14" and kept[0]["days"] == [] and kept[0]["price"] == 10.0
+
+
+def test_past_event_is_dropped():
+    raw = [{"title": "Old Show", "type": "live_music", "days": [], "date": "2026-10-01",
+            "evidence": "Live music: The Madtown Band, Nov 14 at 9pm"}]
+    kept, dropped = clean_events(raw, EVENT_PAGE, "u", TODAY)
+    assert kept == [] and "past" in dropped[0]
+
+
+def test_made_up_event_is_dropped():
+    raw = [{"title": "Bingo", "type": "bingo", "days": ["Monday"], "evidence": "Bingo every Monday"}]
+    kept, dropped = clean_events(raw, EVENT_PAGE, "u", TODAY)
+    assert kept == [] and "evidence not found" in dropped[0]
+
+
+def test_unknown_event_type_becomes_other():
+    raw = [{"title": "Karaoke", "type": "singalong", "days": ["Thursday"], "evidence": "Karaoke Thursdays 9pm-1am"}]
+    kept, _ = clean_events(raw, EVENT_PAGE, "u", TODAY)
+    assert kept[0]["type"] == "other"
+
+
+def test_event_cover_must_be_in_evidence():
+    raw = [{"title": "Trivia", "type": "trivia", "days": ["Tuesday"], "price": 5,
+            "evidence": "Tuesday Trivia every week at 8pm, free to play!"}]
+    kept, _ = clean_events(raw, EVENT_PAGE, "u", TODAY)
+    assert kept[0]["price"] is None
+
+
+def test_split_event_is_merged():
+    a = {"title": "Karaoke", "days": ["Thursday"], "date": None, "start_time": "21:00", "end_time": None}
+    b = {"title": "karaoke", "days": ["Thursday"], "date": None, "start_time": None, "end_time": "01:00"}
+    merged = dedupe_events([a, b])
+    assert len(merged) == 1 and merged[0]["end_time"] == "01:00"
+
+
+# --- hours ---
+from crawl_agent.validate import clean_hours, merge_hours
+
+
+def test_daily_hours_expand_to_seven_days():
+    kept, _ = clean_hours([{"day": "Daily", "open": "11am", "close": "2am", "closed": False,
+                            "evidence": "Open daily 11am-2am"}], "Open daily 11am-2am", "u")
+    assert len(kept) == 7 and kept[0]["open"] == "11:00" and kept[0]["close"] == "02:00"
+
+
+def test_hours_without_times_are_dropped_unless_closed():
+    raw = [{"day": "Monday", "open": None, "close": None, "closed": False, "evidence": "Monday"},
+           {"day": "Tuesday", "open": None, "close": None, "closed": True, "evidence": "Tuesday closed"}]
+    kept, dropped = clean_hours(raw, "Monday ... Tuesday closed", "u")
+    assert [h["day"] for h in kept] == ["Tuesday"] and "missing open or close" in dropped[0]
+
+
+def test_first_page_wins_when_merging_hours():
+    a = {"day": "Friday", "open": "16:00", "close": "02:00", "closed": False, "source_url": "home"}
+    b = {"day": "Friday", "open": "11:00", "close": "02:30", "closed": False, "source_url": "other"}
+    c = {"day": "Monday", "open": "16:00", "close": "02:00", "closed": False, "source_url": "other"}
+    merged = merge_hours([a, b, c])
+    assert [h["day"] for h in merged] == ["Monday", "Friday"] and merged[1]["source_url"] == "home"

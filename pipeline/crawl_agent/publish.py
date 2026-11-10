@@ -1,14 +1,15 @@
 """
-Step 6: publish deals to Firebase Firestore so the Android app can read them live.
+Step 6: publish deals and events to Firebase Firestore so the Android app can read them live.
 
 Firestore layout (what the app reads):
-  deals/{bar_id}__{deal-slug}   one document per deal
-  bar_status/{bar_id}           when each bar was last checked + its status
+  deals/{bar_id}__{slug}        one document per deal
+  events/{bar_id}__{slug}       one document per event (trivia, live music, ...)
+  bar_status/{bar_id}           when each bar was last checked + its status + opening hours
 
 Rules for updating:
-  - Bars scraped successfully ("ok" / "no_deals_found"): their deals are replaced,
-    so specials a bar stopped offering disappear from the app.
-  - Bars that failed this run (blocked, error, ...): their old deals are KEPT,
+  - Bars scraped successfully ("ok" / "no_deals_found"): their deals and events are
+    replaced, so things a bar stopped offering disappear from the app.
+  - Bars that failed this run (blocked, error, ...): their old deals/events are KEPT,
     so one bad run doesn't wipe the app.
 
 Publish the latest output/deals.json without re-scraping:
@@ -21,48 +22,69 @@ from collections import defaultdict
 from . import config
 
 DEALS = "deals"
+EVENTS = "events"
 BAR_STATUS = "bar_status"
 SUCCESS_STATUSES = {"ok", "no_deals_found"}
 BATCH_LIMIT = 400  # Firestore allows max 500 writes per batch
 
 
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:80]
+
+
 def deal_doc_id(bar_id: str, deal: dict) -> str:
     """Stable id, so re-publishing the same deal updates it instead of duplicating it."""
-    slug = re.sub(r"[^a-z0-9]+", "-", f"{deal['title']} {' '.join(deal['days'])}".lower()).strip("-")
-    return f"{bar_id}__{slug[:80]}"
+    return f"{bar_id}__{_slug(deal['title'] + ' ' + ' '.join(deal['days']))}"
 
 
-def plan_publish(output: dict, existing_ids_by_bar: dict[str, set[str]]):
+def event_doc_id(bar_id: str, event: dict) -> str:
+    """Recurring: title + days. One-time: title + date."""
+    when = event.get("date") or " ".join(event.get("days") or [])
+    return f"{bar_id}__{_slug(event['title'] + ' ' + when)}"
+
+
+def plan_publish(output: dict, existing: dict[str, dict[str, set[str]]]) -> dict:
     """
     Pure logic (easy to test): what to write and what to delete.
-    Returns (bar_status_docs, deal_docs, delete_ids).
+    existing = {"deals": {bar_id: {doc ids}}, "events": {bar_id: {doc ids}}}
+    Returns {"bar_status": {...}, "deals": {...}, "events": {...},
+             "delete": {"deals": [...], "events": [...]}}
     """
     updated_at = output["generated_at"]
-    bar_docs: dict[str, dict] = {}
-    deal_docs: dict[str, dict] = {}
-    delete_ids: list[str] = []
+    plan = {"bar_status": {}, DEALS: {}, EVENTS: {}, "delete": {DEALS: [], EVENTS: []}}
 
     for bar in output["bars"]:
         bar_id = bar["place_id"]
-        bar_docs[bar_id] = {
+        deals = bar.get("deals", [])
+        events = bar.get("events", [])
+        plan["bar_status"][bar_id] = {
             "bar_id": bar_id,
             "name": bar["name"],
             "website": bar.get("website"),
             "status": bar["status"],
-            "deal_count": len(bar["deals"]),
+            "deal_count": len(deals),
+            "event_count": len(events),
             "checked_at": updated_at,
         }
+        hours = bar.get("hours") or []
+        if hours:  # only overwrite hours when this run found them (otherwise keep the old ones)
+            plan["bar_status"][bar_id]["hours"] = [
+                {k: h.get(k) for k in ("day", "open", "close", "closed")} for h in hours]
+            plan["bar_status"][bar_id]["hours_source"] = hours[0].get("source_url")
         if bar["status"] not in SUCCESS_STATUSES:
-            continue  # failed this run: leave its existing deals alone
+            continue  # failed this run: leave its existing deals/events alone
 
-        new_ids = set()
-        for deal in bar["deals"]:
-            doc_id = deal_doc_id(bar_id, deal)
-            new_ids.add(doc_id)
-            deal_docs[doc_id] = {**deal, "bar_id": bar_id, "bar_name": bar["name"], "updated_at": updated_at}
-        delete_ids.extend(sorted(existing_ids_by_bar.get(bar_id, set()) - new_ids))
+        for collection, items, make_id in ((DEALS, deals, deal_doc_id), (EVENTS, events, event_doc_id)):
+            new_ids = set()
+            for item in items:
+                doc_id = make_id(bar_id, item)
+                new_ids.add(doc_id)
+                plan[collection][doc_id] = {**item, "bar_id": bar_id, "bar_name": bar["name"],
+                                            "updated_at": updated_at}
+            old_ids = existing.get(collection, {}).get(bar_id, set())
+            plan["delete"][collection].extend(sorted(old_ids - new_ids))
 
-    return bar_docs, deal_docs, delete_ids
+    return plan
 
 
 def publish_to_firestore(output: dict, key_path=config.FIREBASE_KEY_PATH) -> dict:
@@ -79,23 +101,35 @@ def publish_to_firestore(output: dict, key_path=config.FIREBASE_KEY_PATH) -> dic
         firebase_admin.initialize_app(credentials.Certificate(str(key_path)))
     db = firestore.client()
 
-    existing: dict[str, set[str]] = defaultdict(set)
-    for doc in db.collection(DEALS).select(["bar_id"]).stream():
-        existing[doc.get("bar_id")].add(doc.id)
+    existing: dict[str, dict[str, set[str]]] = {DEALS: defaultdict(set), EVENTS: defaultdict(set)}
+    for collection in (DEALS, EVENTS):
+        for doc in db.collection(collection).select(["bar_id"]).stream():
+            existing[collection][doc.get("bar_id")].add(doc.id)
 
-    bar_docs, deal_docs, delete_ids = plan_publish(output, existing)
+    plan = plan_publish(output, existing)
 
-    writes = [("set", BAR_STATUS, i, d) for i, d in bar_docs.items()]
-    writes += [("set", DEALS, i, d) for i, d in deal_docs.items()]
-    writes += [("delete", DEALS, i, None) for i in delete_ids]
+    writes = [("set", BAR_STATUS, i, d) for i, d in plan["bar_status"].items()]
+    for collection in (DEALS, EVENTS):
+        writes += [("set", collection, i, d) for i, d in plan[collection].items()]
+        writes += [("delete", collection, i, None) for i in plan["delete"][collection]]
     for start in range(0, len(writes), BATCH_LIMIT):
         batch = db.batch()
         for op, collection, doc_id, data in writes[start:start + BATCH_LIMIT]:
             ref = db.collection(collection).document(doc_id)
-            batch.set(ref, data) if op == "set" else batch.delete(ref)
+            if op == "delete":
+                batch.delete(ref)
+            elif collection == BAR_STATUS:
+                batch.set(ref, data, merge=True)  # keeps previously found hours if none were found now
+            else:
+                batch.set(ref, data)
         batch.commit()
 
-    return {"deals_written": len(deal_docs), "deals_deleted": len(delete_ids), "bars": len(bar_docs)}
+    return {
+        "deals_written": len(plan[DEALS]),
+        "events_written": len(plan[EVENTS]),
+        "deleted": len(plan["delete"][DEALS]) + len(plan["delete"][EVENTS]),
+        "bars": len(plan["bar_status"]),
+    }
 
 
 if __name__ == "__main__":

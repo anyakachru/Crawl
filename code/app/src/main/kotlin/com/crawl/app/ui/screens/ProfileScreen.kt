@@ -35,6 +35,7 @@ fun ProfileScreen(
     val user = MockData.currentUser
 
     var showAccount by rememberSaveable { mutableStateOf(false) }
+    var showAbout by rememberSaveable { mutableStateOf(false) }
     var displayName by rememberSaveable { mutableStateOf(user.displayName) }
     var username by rememberSaveable { mutableStateOf(user.username) }
     // UserProfile has no email yet, so start from a placeholder
@@ -57,6 +58,10 @@ fun ProfileScreen(
             onLogOut = { showAccount = false },
             onDismiss = { showAccount = false },
         )
+    }
+
+    if (showAbout) {
+        AboutCrawlSheet(onDismiss = { showAbout = false })
     }
 
     LazyColumn(
@@ -162,7 +167,7 @@ fun ProfileScreen(
                     SettingsRow("Accessibility")
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
-                    SettingsRow("About Crawl")
+                    SettingsRow("About Crawl", onClick = { showAbout = true })
                 }
             }
         }

@@ -35,6 +35,8 @@ import com.crawl.app.data.Bar
 import com.crawl.app.data.BarCategory
 import com.crawl.app.data.MockData
 import com.crawl.app.ui.components.BarListCard
+import com.crawl.app.data.LiveDeal
+import com.crawl.app.data.dealsForBar
 
 /*
  * BrowseScreen  (AC-05)
@@ -50,6 +52,7 @@ fun BrowseScreen(
     bars: List<Bar>,
     onBarClick: (barId: String) -> Unit,
     modifier: Modifier = Modifier,
+    liveDeals: List<LiveDeal> = emptyList(),   // from Firestore; empty = mock deals
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedCategories by remember {
@@ -156,7 +159,7 @@ fun BrowseScreen(
                     BarListCard(
                         bar = bar,
                         onClick = { onBarClick(bar.id) },
-                        topDeal = MockData.dealsForBar(bar.id).firstOrNull()?.let {
+                        topDeal = dealsForBar(bar, liveDeals).firstOrNull()?.let {
                             "${it.title} · ${it.dayOfWeek}"
                         },
                     )

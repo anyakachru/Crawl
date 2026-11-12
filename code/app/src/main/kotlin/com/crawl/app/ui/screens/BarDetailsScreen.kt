@@ -113,7 +113,7 @@ fun BarDetailsScreen(
     onAddToCrawl: () -> Unit,
     onOpenPlanner: () -> Unit,
     modifier: Modifier = Modifier,
-    deals: List<Deal> = MockData.dealsForBar(bar.id),
+    deals: List<Deal> = emptyList(),
     reviews: List<Review> = MockData.reviewsForBar(bar.id),
     communityPhotos: List<BarPhoto> = MockData.photosForBar(bar.id),
 ) {

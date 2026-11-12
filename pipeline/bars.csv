@@ -1,28 +1,37 @@
-bar_id,name,address,website
-kk,Kollege Klub,"529 N Lake St, Madison, WI 53703",http://www.thekollegeklub.com
-wandos,Wando's,"602 University Ave, Madison, WI 53715",http://www.wandosbar.com
-doubleu,The Double U,"620 University Ave, Madison, WI",
-chasers,Chasers,"319 W Gorham St, Madison, WI",
-redrock,Red Rock Saloon,"222 W Gorham St, Madison, WI",
-mondays,Mondays,"523 State St, Madison, WI",
-nittygritty,The Nitty Gritty,"223 N Frances St, Madison, WI 53703",http://www.thegritty.com
-whiskeyjacks,Whiskey Jack's,"552 State St, Madison, WI 53703",
-dannys,Danny's Pub,"320 State St, Madison, WI",
-redshed,Red Shed,"Madison, WI",
-statestreetbrats,State Street Brats,"Madison, WI",
-greatdane,Great Dane Pub,"123 E Doty St, Madison, WI 53703",http://www.greatdanepub.com
-citybar,City Bar,"636 State St, Madison, WI 53703",http://www.citybarmadison.com
-nicks,Nick's Bar & Restaurant,"226 State St, Madison, WI 53703",http://www.nicksrestaurantmadison.com
-coopers,The Coopers Tavern,"20 W Mifflin St, Madison, WI 53703",http://www.thecooperstavern.com
-rigby,The Rigby Pub,"119 E Main St, Madison, WI 53703",http://www.therigbypub.com
-gennas,Genna's Cocktail Lounge,"105 W Main St, Madison, WI 53703",http://www.gennaslounge.com
-paradise,Paradise Lounge,"119 W Main St, Madison, WI 53703",http://www.thenewparadiselounge.com
-brocach,Brocach Irish Pub,"7 W Main St, Madison, WI 53703",
-silverdollar,Silver Dollar Tavern,"117 W Mifflin St, Madison, WI 53703",
-buckbadger,Buck & Badger,"115 State St, Madison, WI 53703",
-madhatters,Madhatters Bar,"322 W Gorham St, Madison, WI 53703",
-segredo,Segredo,"624 University Ave, Madison, WI 53715",http://www.segredomadison.com
-badgerland,Badgerland Bar & Grill,"525 W Johnson St, Madison, WI 53703",http://badgerlandbarandgrill.com
-localtavern,Local Tavern,"102 King St, Madison, WI 53703",
-upnorth,Up North,"514 E Wilson St, Madison, WI 53703",http://upnorthbarmadison.com
-comebackin,Come Back In,"508 E Wilson St, Madison, WI 53703",http://www.comebackintavern.com
+bar_id,name,address,website,backup_url
+kk,Kollege Klub,"529 N Lake St, Madison, WI 53703",https://kkwisconsin.com/,
+wandos,Wando's,"602 University Ave, Madison, WI 53715",https://wandosbar.com/,
+doubleu,The Double U,"620 University Ave, Madison, WI 53715",https://www.thedoubleubar.com/,
+chasers2,Chasers 2.0,"408 W Gorham St, Madison, WI 53703",https://www.chasers2.com/,
+redrock,Red Rock Saloon,"222 W Gorham St, Madison, WI 53703",https://redrockmadison.com/,https://redrockmadison.com/madison-red-rock-saloon-madison-happy-hours-specials
+mondays,Mondays,"523 State St, Madison, WI 53703",https://mondaysbar.com/,
+nittygritty,The Nitty Gritty,"223 N Frances St, Madison, WI 53703",https://www.thegritty.com/,
+whiskeyjacks,Whiskey Jack's,"552 State St, Madison, WI 53703",https://whiskeyjacksmadtown.com/, https://whiskeyjacksmadtown.com/weekly-specials/
+moonbar,Moon Bar,"328 W Gorham St, Madison, WI 53703",https://moonbarmadison.com/,
+redshed,Red Shed,"508 State St, Madison, WI 53703",https://www.redshedmadison.com/,
+statestreetbrats,State Street Brats,"603 State St, Madison, WI 53703",https://statestreetbrats.com/,
+greatdane,Great Dane Pub,"123 E Doty St, Madison, WI 53703",https://www.greatdanepub.com/,
+citybar,City Bar,"636 State St, Madison, WI 53703",https://citybarmadison.com/,
+nicks,Nick's Bar & Restaurant,"226 State St, Madison, WI 53703",http://www.nicksrestaurantmadison.com/,
+coopers,The Coopers Tavern,"20 W Mifflin St, Madison, WI 53703",https://www.thecooperstavern.com/,
+rigby,The Rigby Pub,"119 E Main St, Madison, WI 53703",http://www.therigbypub.com/,
+gennas,Genna's Cocktail Lounge,"105 W Main St, Madison, WI 53703",https://www.gennaslounge.com/,
+liquid,Liquid,"624 University Ave, Madison, WI 53715",https://liquidmadison.com/, https://liquidmadison.com/#events
+badgerland,Badgerland Bar & Grill,"525 W Johnson St, Madison, WI 53703",http://badgerlandbarandgrill.com/,
+upnorth,Up North,"150 S Blair St, Madison, WI 53703",http://upnorthbarmadison.com/,
+comebackin,Come Back In,"508 E Wilson St, Madison, WI 53703",http://www.comebackintavern.com/,
+sconnie,SconnieBar,"1421 Regent St, Madison, WI 53711",https://sconniebar.com/,
+luckys,Lucky's 1313 Brew Pub,"1313 Regent St, Madison, WI 53715",https://luckys1313.com/,
+jordans,Jordan's Big Ten Pub,"1330 Regent St, Madison, WI 53715",https://big10pub.com/,
+library,The Library Cafe & Bar,"320 N Randall Ave, Madison, WI 53715",https://www.librarycafeandbar.com/,
+leopolds,Leopold's Books Bar Caffè,"1301 Regent St, Madison, WI 53715",https://www.leopoldsmadison.com/,
+pauls,Paul's Club,"204 State St, Madison, WI 53703",,
+redzone,The Red Zone,"1212 Regent St, Madison, WI 53715",http://www.theredzonemadison.com/,
+vintage,Vintage Spirits & Grill,"529 University Ave, Madison, WI 53703",https://vintagemadison.com/,https://vintagemadison.com/specials/
+churchkey,Churchkey Bar & Grill,"626 University Ave, Madison, WI 53715",https://thechurchkeybar.com/,
+jays,Jay's,"406 N Frances St, Madison, WI 53703",https://jaysbarmadison.com/,
+taptap,Double Tap Beercade,"347 State St, Madison, WI 53703",https://www.doubletapbeercade.com/location/madison/,https://www.doubletapbeercade.com/location/madison/
+irishpub,Mackesey's Irish Pub,"317 State St, Madison, WI 53703",https://macksirishpub.com/,
+roxxy,Roxxy,"327 W Gorham St, Madison, WI 53703",https://www.roxxybar.com/location/madison/,https://www.roxxybar.com/location/madison/
+pianobar,Ivory Room Piano Bar,"116 W Mifflin St, Madison, WI 53703",https://ivoryroompianobar.net/,
+momskaraoke,Mom's Bar,"614 University Ave, Madison, WI 53715",https://www.momsbarmadison.com/,

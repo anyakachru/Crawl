@@ -3,7 +3,7 @@ Step 1 of the agent: find Madison bars and their websites with the
 Google Places API (New), so nobody has to type in a list of bars.
 """
 import csv
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import requests
@@ -20,6 +20,8 @@ class BarSite:
     name: str
     address: str
     website: str | None  # None if Google has no website for the bar
+    extra_urls: list[str] = field(default_factory=list)   # pages to always check (from bars.csv)
+    backup_urls: list[str] = field(default_factory=list)  # tried in order only if nothing was found
 
 
 def find_madison_bars(api_key: str, max_pages: int = 3) -> list[BarSite]:
@@ -66,10 +68,15 @@ def find_madison_bars(api_key: str, max_pages: int = 3) -> list[BarSite]:
 def load_bars_csv(path: str | Path) -> list[BarSite]:
     """
     No Places key? List bars by hand in a CSV instead:
-        bar_id,name,address,website
-        kk,Kollege Klub,529 N Lake St,https://example.com
+        bar_id,name,address,website,extra_urls,backup_urls
+        kk,Kollege Klub,529 N Lake St,https://example.com,https://example.com/specials/downtown,
     Use the same bar_id as MockData.kt so deals line up with the app's bars.
-    Leave website blank if the bar has none.
+    Leave website blank if the bar has none. extra_urls is optional: pages the agent
+    should always read (separate several with spaces), for sites where it can't
+    find the deals by following links on its own.
+    backup_urls is optional too (separate with spaces): only if the website + extra_urls
+    found no deals or events, the agent tries the first backup, then the next, and so on,
+    stopping at the first one that has something.
     """
     bars: list[BarSite] = []
     with open(path, newline="", encoding="utf-8") as f:
@@ -83,5 +90,7 @@ def load_bars_csv(path: str | Path) -> list[BarSite]:
                 name=name,
                 address=(row.get("address") or "").strip(),
                 website=(row.get("website") or "").strip() or None,
+                extra_urls=(row.get("extra_urls") or "").split(),
+                backup_urls=(row.get("backup_urls") or "").split(),
             ))
     return bars

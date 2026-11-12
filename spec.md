@@ -72,6 +72,7 @@ Write success before code. Each criterion describes **observable behavior** that
 | AC-12 | Profile | The Profile screen shows the user's name and avatar, a list of saved crawls, a grid of favorite bars, and a settings menu. | US-05 | Should have |
 | AC-13 | Bars always open the right details page | Tapping a bar on Home, Browse, Map, or Profile opens the details page for that exact bar (same name shown), and Back returns to the previous screen. | US-01–US-05 | Must have |
 | AC-14 | End-to-end click-through | Starting from Home, a tester can reach all 7 screens and return, with no crashes, blank screens, or buttons that do nothing. | US-01–US-05 | Must have |
+| AC-15 | About Crawl page | Tapping "About Crawl" in the Profile settings menu opens a page showing the app name and version, "What is Crawl?", "Our Goal", "What You Can Do", and "Meet the Team" sections; swiping down or tapping outside closes it and returns to Profile. | — | Nice to have |
 
 ## 4. Quality Requirements
 

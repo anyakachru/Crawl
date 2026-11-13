@@ -58,7 +58,12 @@ fun CrawlNavHost(
         }
 
         composable(Routes.BROWSE) {
-            BrowseScreen(bars = bars, onBarClick = openBar, liveDeals = liveDeals)
+            BrowseScreen(
+                bars = bars,
+                onBarClick = openBar,
+                liveDeals = liveDeals,
+                favoriteBarIds = favoriteBarIds,
+            )
         }
 
         composable(Routes.MAP) {
@@ -93,10 +98,8 @@ fun CrawlNavHost(
         composable(Routes.PROFILE) {
             ProfileScreen(
                 onSavedCrawlClick = { crawlId -> navController.navigate(Routes.crawlPlanner(crawlId)) },
-                onFavoriteBarClick = openBar,
                 onNotificationsClick = { navController.navigate(Routes.NOTIFICATIONS) },
                 onCameraClick = { navController.navigate(Routes.CAMERA) },
-                favoriteBars = bars.filter { it.id in favoriteBarIds },
             )
         }
 

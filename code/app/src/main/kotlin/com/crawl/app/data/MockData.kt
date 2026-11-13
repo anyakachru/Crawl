@@ -139,10 +139,10 @@ object MockData {
     val bars: List<Bar> = listOf(
         Bar(
             id = "kk",
-            name = "Kollege Klub",
+            name = "Fake Data",
             address = "529 N Lake St, Madison, WI",
             latitude = 43.0763, longitude = -89.3966,
-            hours = "11 AM - 2:30 AM",
+            hours = "11 pM - 2:30 AM",
             categories = listOf(BarCategory.DANCE, BarCategory.HAPPY_HOUR),
             rating = 4.3, reviewCount = 212, priceLevel = 1,
             crowdLevel = CrowdLevel.HIGH, waitMinutes = 25,

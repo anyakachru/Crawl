@@ -42,6 +42,7 @@ fun ProfileScreen(
     val currentUser by authViewModel.currentUser.collectAsState()
 
     var showAccount by rememberSaveable { mutableStateOf(false) }
+    var showAbout by rememberSaveable { mutableStateOf(false) }
     var showAuthDialog by rememberSaveable { mutableStateOf(false) }
 
     val activeDisplayName = currentUser?.displayName?.ifBlank { null } ?: user.displayName
@@ -83,6 +84,10 @@ fun ProfileScreen(
             },
             onDismiss = { showAccount = false },
         )
+    }
+
+    if (showAbout) {
+        AboutCrawlSheet(onDismiss = { showAbout = false })
     }
 
     LazyColumn(
@@ -195,7 +200,7 @@ fun ProfileScreen(
                     SettingsRow("Accessibility")
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
-                    SettingsRow("About Crawl")
+                    SettingsRow("About Crawl", onClick = { showAbout = true })
                 }
             }
         }

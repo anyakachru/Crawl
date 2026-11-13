@@ -26,6 +26,7 @@ Refer to criteria by ID; do not restate them here. Every must-have criterion nee
 | AC-12 | Manual | Open Profile screen; verify user profile header, saved crawls tab, favorited bars grid, and settings list render. |
 | AC-13 | Manual | Tap a bar card on Home, Browse, or Map screen; confirm app routes directly to that specific bar's Details page. | |
 | AC-14 | Manual | Complete full walkthrough sequence (`Home` → `Browse` → `Details` → `Map` → `Planner` → `Summary` → `Profile`) without encountering dead ends or crashes. |
+| AC-15 | Manual | Open Profile; tap "About Crawl" in settings; verify the sheet shows app name, version, and all four sections, scrolls to "Meet the Team", and swiping down closes it back to Profile. | Pass | 2026-11-12 |
 
 Method: Unit · UI (automated) · Manual. Name the test framework in each test entry or in `design.md`.
 

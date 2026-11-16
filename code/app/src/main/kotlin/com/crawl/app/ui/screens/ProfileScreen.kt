@@ -6,7 +6,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,7 +19,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.crawl.app.data.Bar
 import com.crawl.app.data.MockData
 import androidx.compose.foundation.background
 import androidx.compose.runtime.collectAsState
@@ -31,11 +29,9 @@ import com.crawl.app.ui.state.AuthViewModel
 @Composable
 fun ProfileScreen(
     onSavedCrawlClick: (crawlId: String) -> Unit = {},
-    onFavoriteBarClick: (barId: String) -> Unit = {},
     onNotificationsClick: () -> Unit = {},
     onCameraClick: () -> Unit = {},
     modifier: Modifier = Modifier,
-    favoriteBars: List<Bar> = MockData.favoriteBars(),
     authViewModel: AuthViewModel = viewModel(),
 ) {
     val user = MockData.currentUser
@@ -132,44 +128,7 @@ fun ProfileScreen(
             }
         }
 
-        item {
-            Column {
-                SectionTitle("Favorite Bars")
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (favoriteBars.isEmpty()) {
-                    Text(
-                        text = "Tap the heart on a bar to save it here.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp
-                    )
-                }
-
-                // Two favorites per row (AC-09: updates when the heart is tapped)
-                favoriteBars.chunked(2).forEach { rowBars ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        rowBars.forEach { bar ->
-                            FavoriteBarCard(
-                                name = bar.name,
-                                modifier = Modifier.weight(1f),
-                                onClick = { onFavoriteBarClick(bar.id) }
-                            )
-                        }
-
-                        // Keep a lone last card at half width
-                        if (rowBars.size == 1) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                }
-            }
-        }
 
         item {
             Column {
@@ -328,43 +287,7 @@ private fun SavedCrawlCard(
     }
 }
 
-@Composable
-private fun FavoriteBarCard(
-    name: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = modifier
-            .height(125.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Icon(
-                imageVector = Icons.Default.Favorite,
-                contentDescription = "Favorite",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
-            )
 
-            Text(
-                text = name,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-    }
-}
 
 @Composable
 private fun SettingsRow(

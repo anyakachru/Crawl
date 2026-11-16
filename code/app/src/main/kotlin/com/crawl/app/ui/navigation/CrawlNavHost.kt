@@ -51,9 +51,8 @@ fun CrawlNavHost(
             HomeScreen(
                 onBarClick = openBar,
                 onCrawlClick = { id -> navController.navigate(Routes.crawlPlanner(id)) },
-                onBrowseClick = { navController.navigate(Routes.BROWSE) },
                 onStartCrawlClick = { navController.navigate(Routes.CRAWL_PLANNER) },
-                featuredBars = bars.filter { it.isFeatured },
+                onOpenCamera = { navController.navigate(Routes.CAMERA) },
             )
         }
 
@@ -99,7 +98,6 @@ fun CrawlNavHost(
             ProfileScreen(
                 onSavedCrawlClick = { crawlId -> navController.navigate(Routes.crawlPlanner(crawlId)) },
                 onNotificationsClick = { navController.navigate(Routes.NOTIFICATIONS) },
-                onCameraClick = { navController.navigate(Routes.CAMERA) },
             )
         }
 

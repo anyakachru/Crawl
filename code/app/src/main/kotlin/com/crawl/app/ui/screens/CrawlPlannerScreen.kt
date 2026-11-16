@@ -11,6 +11,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,20 +29,27 @@ data class CrawlStop(
     val barName: String,
     val address: String,
     val stayTime: String,
-    val transitTimeNext: String? = null
+    val transitTimeNext: String? = null,
 )
+
+fun <T> List<T>.move(fromIndex: Int, toIndex: Int): List<T> {
+    val list = this.toMutableList()
+    val item = list.removeAt(fromIndex)
+    list.add(toIndex, item)
+    return list
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CrawlPlannerScreen(
-    onViewSummaryClicked: () -> Unit = {}
+    onViewSummaryClicked: () -> Unit = {},
 ) {
     var itinerary by remember {
         mutableStateOf(
             listOf(
                 CrawlStop("The Old Fashioned", "23 N Pinckney St", "45 mins", "8 min walk"),
                 CrawlStop("State Street Brats", "603 State St", "60 mins", "5 min walk"),
-                CrawlStop("Kollege Klub", "529 N Lake St", "90 mins", null)
+                CrawlStop("Kollege Klub", "529 N Lake St", "90 mins", null),
             )
         )
     }
@@ -60,14 +69,14 @@ fun CrawlPlannerScreen(
                         onValueChange = { searchQuery = it },
                         label = { Text("Search bars...") },
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        singleLine = true,
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(250.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(searchResults) { bar ->
                             Card(
@@ -79,7 +88,7 @@ fun CrawlPlannerScreen(
                                         showAddBarDialog = false
                                         searchQuery = ""
                                     },
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     Text(text = bar.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -94,38 +103,38 @@ fun CrawlPlannerScreen(
                 TextButton(onClick = { showAddBarDialog = false }) {
                     Text("Cancel")
                 }
-            }
+            },
         )
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Crawl Planner", fontWeight = FontWeight.Bold) }
+                title = { Text("Crawl Planner", fontWeight = FontWeight.Bold) },
             )
-        }
+        },
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(16.dp)
+                .padding(16.dp),
         ) {
             // Header Info Card
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = "Friday Night Crawl",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "${itinerary.size} Stops • Est. Total Duration: 3.5 hrs",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
@@ -136,16 +145,16 @@ fun CrawlPlannerScreen(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "Itinerary Route",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
                 )
                 OutlinedButton(
                     onClick = { showAddBarDialog = true },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 ) {
                     Icon(Icons.Default.Add, contentDescription = "Add Stop", modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
@@ -155,21 +164,33 @@ fun CrawlPlannerScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Stop List with Swipe-to-Dismiss (Swipe left to remove)
+            // Stop List with Reordering & Swipe-to-Dismiss
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(
+                itemsIndexed(
                     items = itinerary,
-                    key = { it.barName + it.address }
-                ) { stop ->
+                    key = { _, stop -> stop.barName + stop.address },
+                ) { index, stop ->
                     SwipeableCrawlStopCard(
-                        stopNumber = itinerary.indexOf(stop) + 1,
+                        stopNumber = index + 1,
                         stop = stop,
+                        canMoveUp = index > 0,
+                        canMoveDown = index < itinerary.size - 1,
+                        onMoveUp = {
+                            if (index > 0) {
+                                itinerary = itinerary.move(index, index - 1)
+                            }
+                        },
+                        onMoveDown = {
+                            if (index < itinerary.size - 1) {
+                                itinerary = itinerary.move(index, index + 1)
+                            }
+                        },
                         onRemove = {
                             itinerary = itinerary.filterNot { s -> s == stop }
-                        }
+                        },
                     )
                 }
             }
@@ -181,7 +202,7 @@ fun CrawlPlannerScreen(
                 onClick = onViewSummaryClicked,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .height(50.dp),
             ) {
                 Text("View Active Crawl Summary", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
@@ -194,7 +215,11 @@ fun CrawlPlannerScreen(
 fun SwipeableCrawlStopCard(
     stopNumber: Int,
     stop: CrawlStop,
-    onRemove: () -> Unit
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onRemove: () -> Unit,
 ) {
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { dismissValue ->
@@ -204,7 +229,7 @@ fun SwipeableCrawlStopCard(
             } else {
                 false
             }
-        }
+        },
     )
 
     SwipeToDismissBox(
@@ -220,80 +245,123 @@ fun SwipeableCrawlStopCard(
                     .clip(RoundedCornerShape(12.dp))
                     .background(color)
                     .padding(horizontal = 20.dp),
-                contentAlignment = Alignment.CenterEnd
+                contentAlignment = Alignment.CenterEnd,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "Remove",
                         color = Color.White,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Icon(
                         imageVector = Icons.Default.Delete,
                         contentDescription = "Remove",
-                        tint = Color.White
+                        tint = Color.White,
                     )
                 }
             }
         },
         content = {
-            CrawlStopCard(stopNumber = stopNumber, stop = stop)
-        }
+            CrawlStopCard(
+                stopNumber = stopNumber,
+                stop = stop,
+                canMoveUp = canMoveUp,
+                canMoveDown = canMoveDown,
+                onMoveUp = onMoveUp,
+                onMoveDown = onMoveDown,
+            )
+        },
     )
 }
 
 @Composable
-fun CrawlStopCard(stopNumber: Int, stop: CrawlStop) {
+fun CrawlStopCard(
+    stopNumber: Int,
+    stop: CrawlStop,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "$stopNumber",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = stop.barName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(text = stop.address, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "$stopNumber",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = stop.barName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(text = stop.address, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Planned Stay: ${stop.stayTime}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+
+                if (stop.transitTimeNext != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.Place,
+                            contentDescription = "Transit",
+                            modifier = Modifier.size(14.dp),
+                            tint = Color.Gray,
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Next: ${stop.transitTimeNext}",
+                            fontSize = 11.sp,
+                            color = Color.Gray,
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Planned Stay: ${stop.stayTime}",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.secondary
-            )
-
-            if (stop.transitTimeNext != null) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            // Reorder controls
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(
+                    onClick = onMoveUp,
+                    enabled = canMoveUp,
+                    modifier = Modifier.size(24.dp),
+                ) {
                     Icon(
-                        Icons.Default.Place,
-                        contentDescription = "Transit",
-                        modifier = Modifier.size(14.dp),
-                        tint = Color.Gray
+                        imageVector = Icons.Default.KeyboardArrowUp,
+                        contentDescription = "Move Up",
+                        tint = if (canMoveUp) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.3f),
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Next: ${stop.transitTimeNext}",
-                        fontSize = 11.sp,
-                        color = Color.Gray
+                }
+                IconButton(
+                    onClick = onMoveDown,
+                    enabled = canMoveDown,
+                    modifier = Modifier.size(24.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = "Move Down",
+                        tint = if (canMoveDown) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.3f),
                     )
                 }
             }

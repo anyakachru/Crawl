@@ -41,7 +41,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.crawl.app.data.MockData
 import com.crawl.app.ui.screens.BrowseScreen
-import com.crawl.app.ui.screens.HomeScreen
 import com.crawl.app.ui.screens.ProfileScreen
 
 /*

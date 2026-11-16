@@ -51,9 +51,7 @@ fun CrawlNavHost(
             HomeScreen(
                 onBarClick = openBar,
                 onCrawlClick = { id -> navController.navigate(Routes.crawlPlanner(id)) },
-                onBrowseClick = { navController.navigate(Routes.BROWSE) },
                 onStartCrawlClick = { navController.navigate(Routes.CRAWL_PLANNER) },
-                featuredBars = bars.filter { it.isFeatured },
             )
         }
 

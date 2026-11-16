@@ -52,6 +52,7 @@ fun CrawlNavHost(
                 onBarClick = openBar,
                 onCrawlClick = { id -> navController.navigate(Routes.crawlPlanner(id)) },
                 onStartCrawlClick = { navController.navigate(Routes.CRAWL_PLANNER) },
+                onOpenCamera = { navController.navigate(Routes.CAMERA) },
             )
         }
 
@@ -97,7 +98,6 @@ fun CrawlNavHost(
             ProfileScreen(
                 onSavedCrawlClick = { crawlId -> navController.navigate(Routes.crawlPlanner(crawlId)) },
                 onNotificationsClick = { navController.navigate(Routes.NOTIFICATIONS) },
-                onCameraClick = { navController.navigate(Routes.CAMERA) },
             )
         }
 

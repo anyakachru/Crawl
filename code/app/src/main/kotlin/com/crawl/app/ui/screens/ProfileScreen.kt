@@ -30,6 +30,8 @@ import com.crawl.app.ui.state.AuthViewModel
 fun ProfileScreen(
     onSavedCrawlClick: (crawlId: String) -> Unit = {},
     onNotificationsClick: () -> Unit = {},
+    onCameraClick: () -> Unit = {},
+    onLoginClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     authViewModel: AuthViewModel = viewModel(),
 ) {
@@ -144,10 +146,10 @@ fun ProfileScreen(
                         containerColor = MaterialTheme.colorScheme.surface
                     )
                 ) {
-                    if (currentUser != null) {
+                    if (currentUser != null && !currentUser!!.isAnonymous) {
                         SettingsRow("Account", onClick = { showAccount = true })
                     } else {
-                        SettingsRow("Sign In / Register", onClick = { showAuthDialog = true })
+                        SettingsRow("Sign In / Register", onClick = onLoginClick)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 

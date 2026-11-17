@@ -16,6 +16,11 @@ fun CrawlBottomBar(navController: NavHostController) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 
+    val currentRoute = currentDestination?.route?.substringBefore("?")
+    if (currentRoute == Routes.LOGIN || currentRoute == Routes.CAMERA) {
+        return
+    }
+
     NavigationBar {
         bottomTabs.forEach { tab ->
             val selected = currentDestination?.hierarchy?.any {

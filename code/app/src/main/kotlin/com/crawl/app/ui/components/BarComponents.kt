@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.crawl.app.data.Bar
 import com.crawl.app.data.CrowdLevel
+import com.crawl.app.ui.theme.cardBorder
 
 /*
  * Small reusable pieces for showing a bar. Used by Home and Browse, and
@@ -120,6 +121,8 @@ fun FeaturedBarCard(bar: Bar, onClick: () -> Unit, modifier: Modifier = Modifier
             .width(200.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = cardBorder(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         BarImagePlaceholder(bar, height = 110.dp)
@@ -151,6 +154,8 @@ fun BarListCard(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = cardBorder(),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {

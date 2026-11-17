@@ -33,6 +33,8 @@ import com.crawl.app.ui.state.AuthViewModel
 fun CrawlNavHost(
     navController: NavHostController,
     barsViewModel: BarsViewModel,
+    isDarkTheme: Boolean = true,
+    onDarkThemeChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     authViewModel: AuthViewModel = viewModel(),
 ) {
@@ -107,6 +109,8 @@ fun CrawlNavHost(
                 onCameraClick = { navController.navigate(Routes.CAMERA) },
                 onLoginClick = { navController.navigate(Routes.LOGIN) },
                 favoriteBars = bars.filter { it.id in favoriteBarIds },
+                isDarkTheme = isDarkTheme,
+                onDarkThemeChange = onDarkThemeChange,
             )
         }
 

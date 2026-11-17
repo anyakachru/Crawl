@@ -62,6 +62,8 @@ import com.crawl.app.data.Crawl
 import com.crawl.app.data.MockData
 import com.crawl.app.data.Review
 import com.crawl.app.ui.state.AuthViewModel
+import com.crawl.app.ui.theme.LocalIsDarkTheme
+import com.crawl.app.ui.theme.cardBorder
 
 private val AccentGold = Color(0xFFFFC107)
 
@@ -462,13 +464,16 @@ private fun TrendingCrawlCardHorizontal(crawl: Crawl, onClick: () -> Unit, modif
     val hours = crawl.totalMinutes / 60
     val mins = crawl.totalMinutes % 60
     val duration = if (mins == 0) "${hours}h" else "${hours}h ${mins}m"
+    val isDark = LocalIsDarkTheme.current
+    val containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surface
 
     Card(
         modifier = modifier
             .width(260.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = cardBorder(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -507,6 +512,7 @@ private fun FeedCard(review: Review, onBarClick: (String) -> Unit, modifier: Mod
             .clickable { if (bar != null) onBarClick(bar.id) },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = cardBorder(),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

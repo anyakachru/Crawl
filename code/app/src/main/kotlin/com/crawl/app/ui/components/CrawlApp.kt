@@ -11,7 +11,10 @@ import com.crawl.app.ui.navigation.CrawlNavHost
 import com.crawl.app.ui.state.BarsViewModel
 
 @Composable
-fun CrawlApp() {
+fun CrawlApp(
+    isDarkTheme: Boolean = true,
+    onDarkThemeChange: (Boolean) -> Unit = {}
+) {
     val navController = rememberNavController()
 
     // One shared BarsViewModel for every screen, so favorites and crowd
@@ -21,6 +24,12 @@ fun CrawlApp() {
     Scaffold(
         bottomBar = { CrawlBottomBar(navController) },
     ) { innerPadding ->
-        CrawlNavHost(navController, barsViewModel, Modifier.padding(innerPadding))
+        CrawlNavHost(
+            navController = navController,
+            barsViewModel = barsViewModel,
+            isDarkTheme = isDarkTheme,
+            onDarkThemeChange = onDarkThemeChange,
+            modifier = Modifier.padding(innerPadding)
+        )
     }
 }

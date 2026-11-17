@@ -1,5 +1,5 @@
 package com.crawl.app.ui.navigation
-
+ 
 object Routes {
     const val HOME = "home"
     const val BROWSE = "browse"
@@ -10,6 +10,7 @@ object Routes {
     const val CRAWL_SUMMARY = "crawl_summary"
     const val CAMERA = "camera"
     const val NOTIFICATIONS = "notifications"
+    const val SAVED_CRAWLS = "saved_crawls"
 
     const val LOGIN = "login"
 

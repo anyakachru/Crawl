@@ -23,6 +23,7 @@ import com.crawl.app.ui.screens.CrawlSummaryScreen
 import com.crawl.app.ui.screens.HomeScreen
 import com.crawl.app.ui.screens.NotificationScreen
 import com.crawl.app.ui.screens.ProfileScreen
+import com.crawl.app.ui.screens.SavedCrawlsScreen
 import com.crawl.app.ui.state.BarsViewModel
 import com.crawl.app.ui.state.DealsViewModel
 import androidx.compose.material3.Text
@@ -46,6 +47,7 @@ fun CrawlNavHost(
     val bars by barsViewModel.bars.collectAsStateWithLifecycle()
     val favoriteBarIds by barsViewModel.favoriteBarIds.collectAsStateWithLifecycle()
     val crawlBarIds by barsViewModel.crawlBarIds.collectAsStateWithLifecycle()
+    val savedCrawls by barsViewModel.savedCrawls.collectAsStateWithLifecycle()
 
     val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
     val startDestination = if (currentUser == null) Routes.LOGIN else Routes.HOME
@@ -62,7 +64,11 @@ fun CrawlNavHost(
         composable(Routes.HOME) {
             HomeScreen(
                 onBarClick = openBar,
-                onCrawlClick = { id -> navController.navigate(Routes.crawlPlanner(id)) },
+                onCrawlClick = { id ->
+                    barsViewModel.loadCrawl(id)
+                    navController.navigate(Routes.crawlPlanner(id))
+                },
+                onBrowseClick = { navController.navigate(Routes.BROWSE) },
                 onStartCrawlClick = { navController.navigate(Routes.CRAWL_PLANNER) },
                 onOpenCamera = { navController.navigate(Routes.CAMERA) },
             )
@@ -104,15 +110,26 @@ fun CrawlNavHost(
             ),
         ) { entry ->
             val crawlId = entry.arguments?.getString(Routes.ARG_CRAWL_ID)
+            androidx.compose.runtime.LaunchedEffect(crawlId) {
+                if (!crawlId.isNullOrBlank()) {
+                    barsViewModel.loadCrawl(crawlId)
+                }
+            }
+            val activeCrawl = androidx.compose.runtime.remember(crawlId, savedCrawls) {
+                if (crawlId.isNullOrBlank()) null
+                else savedCrawls.find { it.id == crawlId } ?: com.crawl.app.data.MockData.savedCrawls().find { it.id == crawlId }
+            }
             CrawlPlannerScreen(
                 bars = bars,
                 crawlBarIds = crawlBarIds,
-                onAddBar = { barId -> barsViewModel.addToCrawl(barId) },
-                onRemoveBar = { barId -> barsViewModel.removeFromCrawl(barId) },
-                onMoveStop = { from, to -> barsViewModel.moveCrawlStop(from, to) },
+                activeCrawl = activeCrawl,
+                onAddBar = { barId: String -> barsViewModel.addToCrawl(barId) },
+                onRemoveBar = { barId: String -> barsViewModel.removeFromCrawl(barId) },
+                onMoveStop = { from: Int, to: Int -> barsViewModel.moveCrawlStop(from, to) },
+                onSaveCrawl = { name: String, existingId: String? -> barsViewModel.saveCrawl(name, existingCrawlId = existingId) },
                 onViewSummaryClicked = {
                     navController.navigate(
-                        Routes.crawlSummary(crawlId ?: "current")
+                        Routes.crawlSummary(crawlId ?: activeCrawl?.id ?: "current")
                     )
                 }
             )
@@ -120,13 +137,32 @@ fun CrawlNavHost(
 
         composable(Routes.PROFILE) {
             ProfileScreen(
-                onSavedCrawlClick = { crawlId -> navController.navigate(Routes.crawlPlanner(crawlId)) },
+                savedCrawls = savedCrawls,
+                onSavedCrawlClick = { crawlId ->
+                    barsViewModel.loadCrawl(crawlId)
+                    navController.navigate(Routes.crawlPlanner(crawlId))
+                },
+                onSeeAllSavedCrawlsClick = {
+                    navController.navigate(Routes.SAVED_CRAWLS)
+                },
                 onNotificationsClick = { navController.navigate(Routes.NOTIFICATIONS) },
                 onCameraClick = { navController.navigate(Routes.CAMERA) },
                 onLoginClick = { navController.navigate(Routes.LOGIN) },
                 favoriteBars = bars.filter { it.id in favoriteBarIds },
                 isDarkTheme = isDarkTheme,
                 onDarkThemeChange = onDarkThemeChange,
+            )
+        }
+
+        composable(Routes.SAVED_CRAWLS) {
+            SavedCrawlsScreen(
+                savedCrawls = savedCrawls,
+                bars = bars,
+                onCrawlClick = { crawlId ->
+                    barsViewModel.loadCrawl(crawlId)
+                    navController.navigate(Routes.crawlPlanner(crawlId))
+                },
+                onBack = { navController.popBackStack() }
             )
         }
 

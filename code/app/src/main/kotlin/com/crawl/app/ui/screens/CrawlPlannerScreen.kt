@@ -1,5 +1,6 @@
 package com.crawl.app.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,21 +21,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crawl.app.data.Bar
+import com.crawl.app.data.Crawl
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CrawlPlannerScreen(
     bars: List<Bar> = emptyList(),
     crawlBarIds: List<String> = emptyList(),
+    activeCrawl: Crawl? = null,
     onAddBar: (String) -> Unit = {},
     onRemoveBar: (String) -> Unit = {},
     onMoveStop: (Int, Int) -> Unit = { _, _ -> },
+    onSaveCrawl: (name: String, crawlId: String?) -> Unit = { _, _ -> },
     onViewSummaryClicked: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     val itineraryBars = remember(crawlBarIds, bars) {
         crawlBarIds.mapNotNull { id -> bars.find { it.id == id } }
     }
@@ -42,6 +48,8 @@ fun CrawlPlannerScreen(
     var stayTimes by remember { mutableStateOf(mapOf<String, Int>()) } // barId -> stay minutes
 
     var showAddBarDialog by remember { mutableStateOf(false) }
+    var showSaveDialog by remember { mutableStateOf(false) }
+    var crawlNameInput by remember(activeCrawl) { mutableStateOf(activeCrawl?.name ?: "My Bar Crawl") }
     var searchQuery by remember { mutableStateOf("") }
     val searchResults = remember(searchQuery, bars) {
         val q = searchQuery.trim().lowercase()
@@ -107,6 +115,49 @@ fun CrawlPlannerScreen(
         )
     }
 
+    if (showSaveDialog) {
+        AlertDialog(
+            onDismissRequest = { showSaveDialog = false },
+            title = { Text(if (activeCrawl != null) "Update Bar Crawl" else "Save Bar Crawl") },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = if (activeCrawl != null) "Update the name or stops for this saved crawl:" else "Give your crawl itinerary a name to save it to your profile:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = crawlNameInput,
+                        onValueChange = { crawlNameInput = it },
+                        label = { Text("Crawl Name") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val defaultName = activeCrawl?.name ?: "My Bar Crawl"
+                        val name = crawlNameInput.trim().ifBlank { defaultName }
+                        onSaveCrawl(name, activeCrawl?.id)
+                        showSaveDialog = false
+                        val actionText = if (activeCrawl != null) "updated!" else "saved to profile!"
+                        Toast.makeText(context, "Crawl '$name' $actionText", Toast.LENGTH_SHORT).show()
+                    }
+                ) {
+                    Text(if (activeCrawl != null) "Update" else "Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
     val totalMinutes = itineraryBars.sumOf { stayTimes[it.id] ?: 45 }
     val hours = totalMinutes / 60
     val mins = totalMinutes % 60
@@ -132,7 +183,7 @@ fun CrawlPlannerScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Friday Night Crawl",
+                        text = activeCrawl?.name ?: "Bar Crawl Itinerary",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -229,14 +280,30 @@ fun CrawlPlannerScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Action Button to Summary
-            Button(
-                onClick = onViewSummaryClicked,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
+            // Action Buttons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("View Active Crawl Summary", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                OutlinedButton(
+                    onClick = { showSaveDialog = true },
+                    enabled = itineraryBars.isNotEmpty(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp),
+                ) {
+                    Text(if (activeCrawl != null) "Update Crawl" else "Save Crawl", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+
+                Button(
+                    onClick = onViewSummaryClicked,
+                    enabled = itineraryBars.isNotEmpty(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp),
+                ) {
+                    Text("Summary", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }

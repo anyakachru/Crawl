@@ -21,9 +21,12 @@ FIREBASE_KEY_PATH = PIPELINE_DIR / os.getenv("FIREBASE_KEY_PATH", "firebase-key.
 CACHE_DB_PATH = PIPELINE_DIR / "cache.db"            # local storage for the LLM (gitignored)
 OUTPUT_PATH = PIPELINE_DIR / "output" / "deals.json"  # final result the app reads
 
-# Same downtown box the app uses (PlacesBarSource.kt): campus, State St, Capitol
-MADISON_SOUTHWEST = (43.0660, -89.4150)
-MADISON_NORTHEAST = (43.0820, -89.3780)
+# Where the agent looks for bars when Google Places is used: everything within
+# SEARCH_RADIUS_MILES of SEARCH_CENTER. The center is between campus and the Capitol,
+# the same spot the app falls back to when it doesn't know the user's location.
+SEARCH_CENTER = (43.0740, -89.3965)   # (latitude, longitude)
+SEARCH_RADIUS_MILES = 5.0
+MAX_PLACES_SEARCHES = 40              # most Google searches per run (every search is billed)
 
 # Be polite to bar websites
 USER_AGENT = "CrawlAppBot/1.0 (UW-Madison CS407 student project)"

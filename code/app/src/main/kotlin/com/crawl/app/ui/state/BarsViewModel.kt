@@ -62,7 +62,8 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     private val _crawlBarIds = MutableStateFlow<List<String>>(emptyList())
     val crawlBarIds: StateFlow<List<String>> = _crawlBarIds.asStateFlow()
 
-    private val _savedCrawls = MutableStateFlow<List<Crawl>>(MockData.savedCrawls())
+    // Crawls the user saved from the Crawl Planner (starts empty; no sample data).
+    private val _savedCrawls = MutableStateFlow<List<Crawl>>(emptyList())
     val savedCrawls: StateFlow<List<Crawl>> = _savedCrawls.asStateFlow()
 
     // Whether the crawl is just planned, on its way to the first bar, or running.

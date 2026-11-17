@@ -37,6 +37,7 @@ fun CrawlNavHost(
 
     val bars by barsViewModel.bars.collectAsStateWithLifecycle()
     val favoriteBarIds by barsViewModel.favoriteBarIds.collectAsStateWithLifecycle()
+    val crawlBarIds by barsViewModel.crawlBarIds.collectAsStateWithLifecycle()
 
     // Live deals from Firestore (published weekly by the LLM pipeline)
     val dealsViewModel: DealsViewModel = viewModel()
@@ -85,8 +86,12 @@ fun CrawlNavHost(
             ),
         ) { entry ->
             val crawlId = entry.arguments?.getString(Routes.ARG_CRAWL_ID)
-            // TODO (Anya): replace with CrawlPlannerScreen(crawlId = crawlId, ...)
             CrawlPlannerScreen(
+                bars = bars,
+                crawlBarIds = crawlBarIds,
+                onAddBar = { barId -> barsViewModel.addToCrawl(barId) },
+                onRemoveBar = { barId -> barsViewModel.removeFromCrawl(barId) },
+                onMoveStop = { from, to -> barsViewModel.moveCrawlStop(from, to) },
                 onViewSummaryClicked = {
                     navController.navigate(
                         Routes.crawlSummary(crawlId ?: "current")
@@ -139,8 +144,9 @@ fun CrawlNavHost(
             route = "${Routes.CRAWL_SUMMARY}/{${Routes.ARG_CRAWL_ID}}",
             arguments = listOf(navArgument(Routes.ARG_CRAWL_ID) { type = NavType.StringType }),
         ) { entry ->
-            // TODO (Anya): replace with CrawlSummaryScreen(crawlId = crawlId, onBack = { navController.popBackStack() })
             CrawlSummaryScreen(
+                bars = bars,
+                crawlBarIds = crawlBarIds,
                 onBackToPlannerClicked = {
                     navController.popBackStack()
                 }

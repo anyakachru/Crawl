@@ -23,40 +23,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.crawl.app.data.MockData
-
-data class CrawlStop(
-    val barName: String,
-    val address: String,
-    val stayTime: String,
-    val transitTimeNext: String? = null,
-)
-
-fun <T> List<T>.move(fromIndex: Int, toIndex: Int): List<T> {
-    val list = this.toMutableList()
-    val item = list.removeAt(fromIndex)
-    list.add(toIndex, item)
-    return list
-}
+import com.crawl.app.data.Bar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CrawlPlannerScreen(
+    bars: List<Bar> = emptyList(),
+    crawlBarIds: List<String> = emptyList(),
+    onAddBar: (String) -> Unit = {},
+    onRemoveBar: (String) -> Unit = {},
+    onMoveStop: (Int, Int) -> Unit = { _, _ -> },
     onViewSummaryClicked: () -> Unit = {},
 ) {
-    var itinerary by remember {
-        mutableStateOf(
-            listOf(
-                CrawlStop("The Old Fashioned", "23 N Pinckney St", "45 mins", "8 min walk"),
-                CrawlStop("State Street Brats", "603 State St", "60 mins", "5 min walk"),
-                CrawlStop("Kollege Klub", "529 N Lake St", "90 mins", null),
-            )
-        )
+    val itineraryBars = remember(crawlBarIds, bars) {
+        crawlBarIds.mapNotNull { id -> bars.find { it.id == id } }
     }
+
+    var stayTimes by remember { mutableStateOf(mapOf<String, Int>()) } // barId -> stay minutes
 
     var showAddBarDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-    val searchResults = remember(searchQuery) { MockData.searchBars(searchQuery) }
+    val searchResults = remember(searchQuery, bars) {
+        val q = searchQuery.trim().lowercase()
+        if (q.isEmpty()) bars else bars.filter {
+            it.name.lowercase().contains(q) || it.address.lowercase().contains(q)
+        }
+    }
 
     if (showAddBarDialog) {
         AlertDialog(
@@ -72,27 +64,35 @@ fun CrawlPlannerScreen(
                         singleLine = true,
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(250.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(searchResults) { bar ->
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        val newStop = CrawlStop(bar.name, bar.address, "60 mins", "5 min walk")
-                                        itinerary = itinerary + newStop
-                                        showAddBarDialog = false
-                                        searchQuery = ""
-                                    },
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Text(text = bar.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                    Text(text = bar.address, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    if (searchResults.isEmpty()) {
+                        Text(
+                            text = "No bars found.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 16.dp),
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(250.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(searchResults) { bar ->
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onAddBar(bar.id)
+                                            showAddBarDialog = false
+                                            searchQuery = ""
+                                        },
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Text(text = bar.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                        Text(text = bar.address, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                                    }
                                 }
                             }
                         }
@@ -106,6 +106,11 @@ fun CrawlPlannerScreen(
             },
         )
     }
+
+    val totalMinutes = itineraryBars.sumOf { stayTimes[it.id] ?: 45 }
+    val hours = totalMinutes / 60
+    val mins = totalMinutes % 60
+    val durationText = if (hours == 0) "$mins mins" else if (mins == 0) "$hours hrs" else "$hours hrs $mins mins"
 
     Scaffold(
         topBar = {
@@ -133,7 +138,7 @@ fun CrawlPlannerScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "${itinerary.size} Stops • Est. Total Duration: 3.5 hrs",
+                        text = "${itineraryBars.size} Stops • Est. Total Duration: $durationText",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -164,34 +169,61 @@ fun CrawlPlannerScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Stop List with Reordering & Swipe-to-Dismiss
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                itemsIndexed(
-                    items = itinerary,
-                    key = { _, stop -> stop.barName + stop.address },
-                ) { index, stop ->
-                    SwipeableCrawlStopCard(
-                        stopNumber = index + 1,
-                        stop = stop,
-                        canMoveUp = index > 0,
-                        canMoveDown = index < itinerary.size - 1,
-                        onMoveUp = {
-                            if (index > 0) {
-                                itinerary = itinerary.move(index, index - 1)
-                            }
-                        },
-                        onMoveDown = {
-                            if (index < itinerary.size - 1) {
-                                itinerary = itinerary.move(index, index + 1)
-                            }
-                        },
-                        onRemove = {
-                            itinerary = itinerary.filterNot { s -> s == stop }
-                        },
+            // Stop List with Reordering & Swipe-to-Dismiss or Empty State
+            if (itineraryBars.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "No bars in your crawl yet. Tap 'Add Bar' to start planning!",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    itemsIndexed(
+                        items = itineraryBars,
+                        key = { _, bar -> bar.id },
+                    ) { index, bar ->
+                        val currentStay = stayTimes[bar.id] ?: 45
+                        SwipeableCrawlStopCard(
+                            stopNumber = index + 1,
+                            bar = bar,
+                            stayMinutes = currentStay,
+                            canMoveUp = index > 0,
+                            canMoveDown = index < itineraryBars.size - 1,
+                            onMoveUp = {
+                                if (index > 0) {
+                                    onMoveStop(index, index - 1)
+                                }
+                            },
+                            onMoveDown = {
+                                if (index < itineraryBars.size - 1) {
+                                    onMoveStop(index, index + 1)
+                                }
+                            },
+                            onCycleStayTime = {
+                                val next = when (currentStay) {
+                                    30 -> 45
+                                    45 -> 60
+                                    60 -> 90
+                                    90 -> 120
+                                    else -> 30
+                                }
+                                stayTimes = stayTimes + (bar.id to next)
+                            },
+                            onRemove = {
+                                onRemoveBar(bar.id)
+                            },
+                        )
+                    }
                 }
             }
 
@@ -214,11 +246,13 @@ fun CrawlPlannerScreen(
 @Composable
 fun SwipeableCrawlStopCard(
     stopNumber: Int,
-    stop: CrawlStop,
+    bar: Bar,
+    stayMinutes: Int,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
+    onCycleStayTime: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val dismissState = rememberSwipeToDismissBoxState(
@@ -265,11 +299,13 @@ fun SwipeableCrawlStopCard(
         content = {
             CrawlStopCard(
                 stopNumber = stopNumber,
-                stop = stop,
+                bar = bar,
+                stayMinutes = stayMinutes,
                 canMoveUp = canMoveUp,
                 canMoveDown = canMoveDown,
                 onMoveUp = onMoveUp,
                 onMoveDown = onMoveDown,
+                onCycleStayTime = onCycleStayTime,
             )
         },
     )
@@ -278,11 +314,13 @@ fun SwipeableCrawlStopCard(
 @Composable
 fun CrawlStopCard(
     stopNumber: Int,
-    stop: CrawlStop,
+    bar: Bar,
+    stayMinutes: Int,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
+    onCycleStayTime: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -310,33 +348,22 @@ fun CrawlStopCard(
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = stop.barName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(text = stop.address, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text(text = bar.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(text = bar.address, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
 
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Planned Stay: ${stop.stayTime}",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-
-                if (stop.transitTimeNext != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Place,
-                            contentDescription = "Transit",
-                            modifier = Modifier.size(14.dp),
-                            tint = Color.Gray,
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Next: ${stop.transitTimeNext}",
-                            fontSize = 11.sp,
-                            color = Color.Gray,
-                        )
-                    }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    modifier = Modifier.clickable(onClick = onCycleStayTime),
+                ) {
+                    Text(
+                        text = "⏱ Planned Stay: $stayMinutes mins (Tap to change)",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
                 }
             }
 

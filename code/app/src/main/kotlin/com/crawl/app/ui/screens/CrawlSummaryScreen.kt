@@ -1,15 +1,16 @@
 package com.crawl.app.ui.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -17,53 +18,73 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.crawl.app.data.Bar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CrawlSummaryScreen(
-    onBackToPlannerClicked: () -> Unit = {}
+    bars: List<Bar> = emptyList(),
+    crawlBarIds: List<String> = emptyList(),
+    onBackToPlannerClicked: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val itineraryBars = remember(crawlBarIds, bars) {
+        crawlBarIds.mapNotNull { id -> bars.find { it.id == id } }
+    }
+
+    var completedIndices by rememberSaveable(crawlBarIds) {
+        mutableStateOf(setOf(0).filter { it < itineraryBars.size }.toSet())
+    }
+
+    val totalMinutes = itineraryBars.size * 45
+    val hours = totalMinutes / 60
+    val mins = totalMinutes % 60
+    val durationText = if (hours == 0) "$mins mins" else if (mins == 0) "$hours hrs" else "$hours hrs $mins mins"
+
+    val isAllCompleted = itineraryBars.isNotEmpty() && completedIndices.size == itineraryBars.size
+    val statusText = if (isAllCompleted) "Status: Completed 🎉" else "Status: In Progress"
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Crawl Summary", fontWeight = FontWeight.Bold) }
+                title = { Text("Crawl Summary", fontWeight = FontWeight.Bold) },
             )
-        }
+        },
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(paddingValues)
                 .padding(16.dp)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState()),
         ) {
             // Completion Banner
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                modifier = Modifier.fillMaxWidth()
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isAllCompleted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                ),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = "Complete",
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(36.dp),
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
                             text = "Friday Night Crawl",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "Status: In Progress",
-                            style = MaterialTheme.typography.bodyMedium
+                            text = statusText,
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                 }
@@ -74,40 +95,69 @@ fun CrawlSummaryScreen(
             // Stats Metrics
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                MetricCard(label = "Bars Visited", value = "2 / 3", modifier = Modifier.weight(1f))
-                MetricCard(label = "Total Time", value = "2.5 hrs", modifier = Modifier.weight(1f))
-                MetricCard(label = "Est. Spend", value = "$35.00", modifier = Modifier.weight(1f))
+                MetricCard(
+                    label = "Bars Visited",
+                    value = "${completedIndices.size} / ${itineraryBars.size} bars",
+                    modifier = Modifier.weight(1f),
+                )
+                MetricCard(
+                    label = "Total Time",
+                    value = durationText,
+                    modifier = Modifier.weight(1f),
+                )
             }
 
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = "Route Breakdown",
+                text = "Route Breakdown (Tap to check/uncheck stops)",
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Timeline Items
-            SummaryStopRow("1. The Old Fashioned", "Completed • 45 mins", isDone = true)
-            SummaryStopRow("2. State Street Brats", "Completed • 60 mins", isDone = true)
-            SummaryStopRow("3. Kollege Klub", "Next Stop • Planned 90 mins", isDone = false)
+            // Dynamic Timeline Items with interactive checkmarks
+            if (itineraryBars.isEmpty()) {
+                Text(
+                    text = "No bars in this crawl yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+            } else {
+                itineraryBars.forEachIndexed { index, bar ->
+                    val isDone = index in completedIndices
+                    val subtitle = if (isDone) "Completed • 45 mins" else "Next Stop • Planned 45 mins"
+                    SummaryStopRow(
+                        title = "${index + 1}. ${bar.name}",
+                        subtitle = subtitle,
+                        isDone = isDone,
+                        onClick = {
+                            completedIndices = if (isDone) {
+                                completedIndices - index
+                            } else {
+                                completedIndices + index
+                            }
+                        },
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(32.dp))
 
             // Share & Navigation Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedButton(
                     onClick = {
                         Toast.makeText(context, "Crawl link copied to clipboard!", Toast.LENGTH_SHORT).show()
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Default.Share, contentDescription = "Share", modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -116,7 +166,7 @@ fun CrawlSummaryScreen(
 
                 Button(
                     onClick = onBackToPlannerClicked,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) {
                     Text("Edit Planner")
                 }
@@ -129,11 +179,11 @@ fun CrawlSummaryScreen(
 fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(text = label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(modifier = Modifier.height(4.dp))
@@ -143,23 +193,29 @@ fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SummaryStopRow(title: String, subtitle: String, isDone: Boolean) {
+fun SummaryStopRow(
+    title: String,
+    subtitle: String,
+    isDone: Boolean,
+    onClick: () -> Unit,
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 4.dp)
+            .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDone) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant
-        )
+            containerColor = if (isDone) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant,
+        ),
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.Default.CheckCircle,
                 contentDescription = null,
-                tint = if (isDone) MaterialTheme.colorScheme.primary else Color.LightGray
+                tint = if (isDone) MaterialTheme.colorScheme.primary else Color.LightGray,
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column {

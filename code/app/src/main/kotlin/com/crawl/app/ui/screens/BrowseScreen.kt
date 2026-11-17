@@ -11,8 +11,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -53,15 +55,18 @@ fun BrowseScreen(
     onBarClick: (barId: String) -> Unit,
     modifier: Modifier = Modifier,
     liveDeals: List<LiveDeal> = emptyList(),   // from Firestore; empty = mock deals
+    favoriteBarIds: Set<String> = emptySet(),
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedCategories by remember {
         mutableStateOf(emptySet<BarCategory>())
     }
+    var showOnlyFavorites by rememberSaveable { mutableStateOf(false) }
 
-    val results = remember(bars, query, selectedCategories) {
+    val results = remember(bars, query, selectedCategories, showOnlyFavorites, favoriteBarIds) {
         val q = query.trim().lowercase()
         bars.filter { bar ->
+            val matchesFavorites = !showOnlyFavorites || bar.id in favoriteBarIds
             val matchesCategory =
                 selectedCategories.isEmpty() || bar.categories.any { it in selectedCategories }
 
@@ -72,7 +77,7 @@ fun BrowseScreen(
                 bar.popularDrinks.any { it.lowercase().contains(q) } ||
                 bar.categories.any { it.label.lowercase().contains(q) }
 
-            matchesCategory && matchesQuery
+            matchesFavorites && matchesCategory && matchesQuery
         }
     }
 
@@ -109,15 +114,27 @@ fun BrowseScreen(
         ) {
             item {
                 FilterChip(
-                    selected = selectedCategories.isEmpty(),
-                    onClick = { selectedCategories = emptySet() },
+                    selected = selectedCategories.isEmpty() && !showOnlyFavorites,
+                    onClick = { 
+                        selectedCategories = emptySet()
+                        showOnlyFavorites = false
+                    },
                     label = { Text("All") },
+                )
+            }
+            item {
+                FilterChip(
+                    selected = showOnlyFavorites,
+                    onClick = { showOnlyFavorites = !showOnlyFavorites },
+                    label = { Text("Favorites") },
+                    leadingIcon = { Icon(Icons.Filled.Favorite, contentDescription = null, modifier = Modifier.size(16.dp)) }
                 )
             }
             items(BarCategory.entries) { category ->
                 FilterChip(
-                    selected = category in selectedCategories,
+                    selected = category in selectedCategories && !showOnlyFavorites,
                     onClick = {
+                        showOnlyFavorites = false
                         selectedCategories =
                             if (category in selectedCategories) {
                                 selectedCategories - category
@@ -162,6 +179,7 @@ fun BrowseScreen(
                         topDeal = dealsForBar(bar, liveDeals).firstOrNull()?.let {
                             "${it.title} · ${it.dayOfWeek}"
                         },
+                        isFavorite = bar.id in favoriteBarIds,
                     )
                 }
             }

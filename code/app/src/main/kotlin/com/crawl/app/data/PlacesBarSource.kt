@@ -12,7 +12,8 @@ import com.google.android.libraries.places.api.net.SearchByTextRequest
 import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
 
-/* Generated with the assistance of Claude Code */
+// AI usage: I had AI help me build out some of these features (loading a single
+// preview photo) and help me debug what was already here.
 /*
  * PlacesBarSource.kt  (AC-16, AC-18)
  *
@@ -56,8 +57,8 @@ class PlacesBarSource(context: Context, apiKey: String) : BarSource {
         }
     }
 
-    override suspend fun loadPhotoUrls(barId: String): List<String> {
-        val photos = photosByBarId[barId].orEmpty().take(MAX_PHOTOS)
+    override suspend fun loadPhotoUrls(barId: String, max: Int): List<String> {
+        val photos = photosByBarId[barId].orEmpty().take(minOf(max, MAX_PHOTOS))
         return photos.mapNotNull { photo ->
             val request = FetchResolvedPhotoUriRequest.builder(photo)
                 .setMaxWidth(1000)

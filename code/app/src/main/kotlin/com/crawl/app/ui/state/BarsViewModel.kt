@@ -31,6 +31,8 @@ import kotlinx.coroutines.launch
  //Generated with the assistance of gemeni */ // used to helped wiht connecting the mockdata to the
  // viewmodel, comments, and getting the shared state for bars across the whole app. Used to
  //debug and restucutre code once finshed to give polish look and easy readablity
+// AI usage: I had AI help me build out some of these features (loading map
+// preview photos) and help me debug what was already here.
 class BarsViewModel(application: Application) : AndroidViewModel(application) {
 
     val isUsingLiveData: Boolean = BuildConfig.MAPS_API_KEY.isNotBlank()
@@ -109,6 +111,24 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
                 stops
             }
         }
+    }
+
+    // Map pin preview photos, cached so re-tapping a pin doesn't re-fetch it.
+    private val coverPhotoUrls = mutableMapOf<String, String?>()
+
+    /** One photo for the Map's pin preview card (fetches just 1 to keep Places costs down). */
+    suspend fun loadCoverPhotoUrl(barId: String): String? {
+        if (barId in coverPhotoUrls) return coverPhotoUrls[barId]
+        val url = try {
+            source.loadPhotoUrls(barId, max = 1).firstOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't load cover photo for $barId", e)
+            return null // don't cache failures; try again next tap
+        }
+        coverPhotoUrls[barId] = url
+        return url
     }
 
     suspend fun loadPhotoUrls(barId: String): List<String> =

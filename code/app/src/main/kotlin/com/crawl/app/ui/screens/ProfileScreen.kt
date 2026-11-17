@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.crawl.app.data.Crawl
 import com.crawl.app.data.MockData
 import androidx.compose.foundation.background
 import androidx.compose.runtime.collectAsState
@@ -28,6 +29,7 @@ import com.crawl.app.ui.state.AuthViewModel
 
 @Composable
 fun ProfileScreen(
+    savedCrawls: List<Crawl> = MockData.savedCrawls(),
     onSavedCrawlClick: (crawlId: String) -> Unit = {},
     onNotificationsClick: () -> Unit = {},
     onCameraClick: () -> Unit = {},
@@ -112,19 +114,24 @@ fun ProfileScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                SavedCrawlCard(
-                    title = "Friday Night",
-                    details = "3 bars  •  Oct 9",
-                    onClick = { onSavedCrawlClick("friday-night") }
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                SavedCrawlCard(
-                    title = "Saturday Crawl",
-                    details = "4 bars  •  Sept 27",
-                    onClick = { onSavedCrawlClick("saturday-crawl") }
-                )
+                if (savedCrawls.isEmpty()) {
+                    Text(
+                        text = "No saved crawls yet. Start planning one!",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    savedCrawls.forEachIndexed { index, crawl ->
+                        if (index > 0) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
+                        SavedCrawlCard(
+                            title = crawl.name,
+                            details = "${crawl.stops.size} bars  •  ${crawl.date}",
+                            onClick = { onSavedCrawlClick(crawl.id) }
+                        )
+                    }
+                }
             }
         }
 

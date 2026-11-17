@@ -1,5 +1,6 @@
 package com.crawl.app.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,8 +35,10 @@ fun CrawlPlannerScreen(
     onAddBar: (String) -> Unit = {},
     onRemoveBar: (String) -> Unit = {},
     onMoveStop: (Int, Int) -> Unit = { _, _ -> },
+    onSaveCrawl: (name: String) -> Unit = {},
     onViewSummaryClicked: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     val itineraryBars = remember(crawlBarIds, bars) {
         crawlBarIds.mapNotNull { id -> bars.find { it.id == id } }
     }
@@ -42,6 +46,8 @@ fun CrawlPlannerScreen(
     var stayTimes by remember { mutableStateOf(mapOf<String, Int>()) } // barId -> stay minutes
 
     var showAddBarDialog by remember { mutableStateOf(false) }
+    var showSaveDialog by remember { mutableStateOf(false) }
+    var crawlNameInput by remember { mutableStateOf("My Bar Crawl") }
     var searchQuery by remember { mutableStateOf("") }
     val searchResults = remember(searchQuery, bars) {
         val q = searchQuery.trim().lowercase()
@@ -101,6 +107,47 @@ fun CrawlPlannerScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showAddBarDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    if (showSaveDialog) {
+        AlertDialog(
+            onDismissRequest = { showSaveDialog = false },
+            title = { Text("Save Bar Crawl") },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Give your crawl itinerary a name to save it to your profile:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = crawlNameInput,
+                        onValueChange = { crawlNameInput = it },
+                        label = { Text("Crawl Name") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val name = crawlNameInput.trim().ifBlank { "My Bar Crawl" }
+                        onSaveCrawl(name)
+                        showSaveDialog = false
+                        Toast.makeText(context, "Crawl '$name' saved to profile!", Toast.LENGTH_SHORT).show()
+                    }
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveDialog = false }) {
                     Text("Cancel")
                 }
             },
@@ -229,14 +276,30 @@ fun CrawlPlannerScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Action Button to Summary
-            Button(
-                onClick = onViewSummaryClicked,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
+            // Action Buttons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("View Active Crawl Summary", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                OutlinedButton(
+                    onClick = { showSaveDialog = true },
+                    enabled = itineraryBars.isNotEmpty(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp),
+                ) {
+                    Text("Save Crawl", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+
+                Button(
+                    onClick = onViewSummaryClicked,
+                    enabled = itineraryBars.isNotEmpty(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp),
+                ) {
+                    Text("Summary", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }

@@ -6,6 +6,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.crawl.app.data.Bar
 import com.crawl.app.data.BarSource
+import com.crawl.app.data.Crawl
+import com.crawl.app.data.CrawlStatus
+import com.crawl.app.data.CrawlStop
 import com.crawl.app.data.CrowdLevel
 import com.crawl.app.data.MockBarSource
 import com.crawl.app.data.MockData
@@ -17,6 +20,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /*
  * BarsViewModel  (AC-06, AC-07, AC-08, AC-09)
@@ -50,6 +56,9 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     // TODO (Anya): have CrawlPlannerScreen read this list.
     private val _crawlBarIds = MutableStateFlow<List<String>>(emptyList())
     val crawlBarIds: StateFlow<List<String>> = _crawlBarIds.asStateFlow()
+
+    private val _savedCrawls = MutableStateFlow<List<Crawl>>(MockData.savedCrawls())
+    val savedCrawls: StateFlow<List<Crawl>> = _savedCrawls.asStateFlow()
 
     init {
         loadBars()
@@ -109,6 +118,43 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
                 stops
             }
         }
+    }
+
+    fun saveCrawl(name: String, barIds: List<String> = _crawlBarIds.value): Crawl {
+        val crawlId = "crawl_${System.currentTimeMillis()}"
+        val dateFormat = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+        val dateStr = dateFormat.format(Date())
+        val stops = barIds.mapIndexed { index, id ->
+            CrawlStop(
+                barId = id,
+                order = index + 1,
+                arrivalTime = "${8 + index}:00 PM",
+                estimatedStayMinutes = 45,
+                estimatedCost = 15,
+            )
+        }
+        val newCrawl = Crawl(
+            id = crawlId,
+            name = name.ifBlank { "My Bar Crawl" },
+            createdByUserId = MockData.currentUser.id,
+            date = dateStr,
+            stops = stops,
+            status = CrawlStatus.PLANNED,
+        )
+        _savedCrawls.update { list -> listOf(newCrawl) + list }
+        return newCrawl
+    }
+
+    fun loadCrawl(crawlId: String) {
+        val crawl = _savedCrawls.value.find { it.id == crawlId }
+            ?: MockData.savedCrawls().find { it.id == crawlId }
+        if (crawl != null) {
+            _crawlBarIds.value = crawl.stops.map { it.barId }
+        }
+    }
+
+    fun clearCrawl() {
+        _crawlBarIds.value = emptyList()
     }
 
     suspend fun loadPhotoUrls(barId: String): List<String> =

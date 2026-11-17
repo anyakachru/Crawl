@@ -38,6 +38,7 @@ fun CrawlNavHost(
     val bars by barsViewModel.bars.collectAsStateWithLifecycle()
     val favoriteBarIds by barsViewModel.favoriteBarIds.collectAsStateWithLifecycle()
     val crawlBarIds by barsViewModel.crawlBarIds.collectAsStateWithLifecycle()
+    val savedCrawls by barsViewModel.savedCrawls.collectAsStateWithLifecycle()
 
     // Live deals from Firestore (published weekly by the LLM pipeline)
     val dealsViewModel: DealsViewModel = viewModel()
@@ -51,7 +52,10 @@ fun CrawlNavHost(
         composable(Routes.HOME) {
             HomeScreen(
                 onBarClick = openBar,
-                onCrawlClick = { id -> navController.navigate(Routes.crawlPlanner(id)) },
+                onCrawlClick = { id ->
+                    barsViewModel.loadCrawl(id)
+                    navController.navigate(Routes.crawlPlanner(id))
+                },
                 onBrowseClick = { navController.navigate(Routes.BROWSE) },
                 onStartCrawlClick = { navController.navigate(Routes.CRAWL_PLANNER) },
                 featuredBars = bars.filter { it.isFeatured },
@@ -86,12 +90,18 @@ fun CrawlNavHost(
             ),
         ) { entry ->
             val crawlId = entry.arguments?.getString(Routes.ARG_CRAWL_ID)
+            androidx.compose.runtime.LaunchedEffect(crawlId) {
+                if (!crawlId.isNullOrBlank()) {
+                    barsViewModel.loadCrawl(crawlId)
+                }
+            }
             CrawlPlannerScreen(
                 bars = bars,
                 crawlBarIds = crawlBarIds,
-                onAddBar = { barId -> barsViewModel.addToCrawl(barId) },
-                onRemoveBar = { barId -> barsViewModel.removeFromCrawl(barId) },
-                onMoveStop = { from, to -> barsViewModel.moveCrawlStop(from, to) },
+                onAddBar = { barId: String -> barsViewModel.addToCrawl(barId) },
+                onRemoveBar = { barId: String -> barsViewModel.removeFromCrawl(barId) },
+                onMoveStop = { from: Int, to: Int -> barsViewModel.moveCrawlStop(from, to) },
+                onSaveCrawl = { name: String -> barsViewModel.saveCrawl(name) },
                 onViewSummaryClicked = {
                     navController.navigate(
                         Routes.crawlSummary(crawlId ?: "current")
@@ -102,7 +112,11 @@ fun CrawlNavHost(
 
         composable(Routes.PROFILE) {
             ProfileScreen(
-                onSavedCrawlClick = { crawlId -> navController.navigate(Routes.crawlPlanner(crawlId)) },
+                savedCrawls = savedCrawls,
+                onSavedCrawlClick = { crawlId ->
+                    barsViewModel.loadCrawl(crawlId)
+                    navController.navigate(Routes.crawlPlanner(crawlId))
+                },
                 onNotificationsClick = { navController.navigate(Routes.NOTIFICATIONS) },
                 onCameraClick = { navController.navigate(Routes.CAMERA) },
             )

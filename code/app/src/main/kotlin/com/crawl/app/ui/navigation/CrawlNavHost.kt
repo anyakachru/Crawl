@@ -89,6 +89,7 @@ fun CrawlNavHost(
                 loadPhotoUrl = barsViewModel::loadCoverPhotoUrl,
                 favoriteBarIds = favoriteBarIds,
                 onToggleFavorite = barsViewModel::toggleFavorite,
+                isDarkTheme = isDarkTheme,
             )
         }
 

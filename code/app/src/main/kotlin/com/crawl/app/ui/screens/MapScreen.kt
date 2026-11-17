@@ -104,7 +104,8 @@ import kotlinx.coroutines.launch
  * card opens Bar Details. Tapping empty map space closes the card.
  *
  * The Google map is styled so Google's own places (stadiums, stores, bus
- * stops...) are hidden. Only streets, water, and our bars are shown.
+ * stops...) are hidden. Only streets, water, and our bars are shown. The map's
+ * colors follow the app's light/dark toggle.
  *
  * "My Crawl" mode (shown once the crawl has stops) hides every other bar,
  * numbers the stops in order, draws the real walking path between them
@@ -121,22 +122,46 @@ import kotlinx.coroutines.launch
 
 private val MADISON_CENTER = LatLng(43.0745, -89.3940)
 
+/** Pin outline color in dark mode (light mode uses white). */
+private val PIN_OUTLINE_DARK = Color(0xFF4A4A4A)
+
 /** Pins are plain dots; bar names only appear once you've zoomed in this close. */
 private const val LABEL_MIN_ZOOM = 17.5f
 
 /**
  * Hides Google's points of interest (e.g. Kohl Center, shops, parks' labels),
  * transit, and neighborhood names. Streets and water stay so you can find your way.
+ * Used by both the light and dark map styles below.
  */
-private const val CLEAN_MAP_STYLE = """
-[
+private const val HIDE_CLUTTER_RULES = """
   { "featureType": "poi", "stylers": [ { "visibility": "off" } ] },
   { "featureType": "transit", "stylers": [ { "visibility": "off" } ] },
   { "featureType": "administrative.neighborhood", "stylers": [ { "visibility": "off" } ] },
   { "featureType": "administrative.land_parcel", "stylers": [ { "visibility": "off" } ] },
   { "featureType": "road", "elementType": "labels.icon", "stylers": [ { "visibility": "off" } ] }
-]
 """
+
+/** Light mode: Google's normal colors, minus the clutter. */
+private const val LIGHT_MAP_STYLE = "[$HIDE_CLUTTER_RULES]"
+
+/**
+ * Dark mode: the app's dark palette (espresso / walnut / taupe, see Color.kt)
+ * so the map matches the rest of the app, minus the clutter.
+ */
+private const val DARK_MAP_STYLE = """[
+  { "elementType": "geometry", "stylers": [ { "color": "#24201e" } ] },
+  { "elementType": "labels.text.fill", "stylers": [ { "color": "#a39b8b" } ] },
+  { "elementType": "labels.text.stroke", "stylers": [ { "color": "#161413" } ] },
+  { "featureType": "landscape.man_made", "elementType": "geometry", "stylers": [ { "color": "#2c2724" } ] },
+  { "featureType": "road", "elementType": "geometry", "stylers": [ { "color": "#3a3431" } ] },
+  { "featureType": "road", "elementType": "geometry.stroke", "stylers": [ { "color": "#161413" } ] },
+  { "featureType": "road.arterial", "elementType": "geometry", "stylers": [ { "color": "#453e3a" } ] },
+  { "featureType": "road.highway", "elementType": "geometry", "stylers": [ { "color": "#5a4f48" } ] },
+  { "featureType": "road", "elementType": "labels.text.fill", "stylers": [ { "color": "#a39b8b" } ] },
+  { "featureType": "water", "elementType": "geometry", "stylers": [ { "color": "#1e3a4c" } ] },
+  { "featureType": "water", "elementType": "labels.text.fill", "stylers": [ { "color": "#6f8796" } ] },
+  $HIDE_CLUTTER_RULES
+]"""
 
 @Composable
 fun MapScreen(
@@ -151,6 +176,7 @@ fun MapScreen(
     loadPhotoUrl: suspend (barId: String) -> String? = { null },
     favoriteBarIds: Set<String> = emptySet(),
     onToggleFavorite: (barId: String) -> Unit = {},
+    isDarkTheme: Boolean = true,
 ) {
     val context = LocalContext.current
     var selectedBarId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -191,6 +217,7 @@ fun MapScreen(
                 stopNumbers = stopNumbers,
                 routePath = (routeState as? RouteState.Ready)?.route?.path.orEmpty(),
                 showMyLocation = locationGranted,
+                isDarkTheme = isDarkTheme,
                 onPinClick = { barId -> selectedBarId = barId },
                 onMapClick = { selectedBarId = null },
             )
@@ -199,6 +226,7 @@ fun MapScreen(
                 bars = visibleBars,
                 selectedBarId = selectedBarId,
                 stopNumbers = stopNumbers,
+                isDarkTheme = isDarkTheme,
                 onPinClick = { barId -> selectedBarId = barId },
                 onMapClick = { selectedBarId = null },
             )
@@ -298,6 +326,7 @@ private fun GoogleBarMap(
     stopNumbers: Map<String, Int>,
     routePath: List<LatLng>,
     showMyLocation: Boolean,
+    isDarkTheme: Boolean,
     onPinClick: (barId: String) -> Unit,
     onMapClick: () -> Unit,
 ) {
@@ -320,9 +349,10 @@ private fun GoogleBarMap(
         }
     }
 
-    val mapProperties = remember(showMyLocation) {
+    // Follows the app's light/dark toggle (Profile > settings).
+    val mapProperties = remember(showMyLocation, isDarkTheme) {
         MapProperties(
-            mapStyleOptions = MapStyleOptions(CLEAN_MAP_STYLE),
+            mapStyleOptions = MapStyleOptions(if (isDarkTheme) DARK_MAP_STYLE else LIGHT_MAP_STYLE),
             isMyLocationEnabled = showMyLocation,
         )
     }
@@ -353,7 +383,7 @@ private fun GoogleBarMap(
                     val isSelected = bar.id == selectedBarId
                     val stopNumber = stopNumbers[bar.id]
                     MarkerComposable(
-                        bar.id, isSelected, bar.crowdLevel, stopNumber ?: 0, showLabels,
+                        bar.id, isSelected, bar.crowdLevel, stopNumber ?: 0, showLabels, isDarkTheme,
                         state = remember(position) { MarkerState(position) },
                         title = bar.name,
                         anchor = Offset(0.5f, 1f),
@@ -369,6 +399,7 @@ private fun GoogleBarMap(
                             stopNumber = stopNumber,
                             isSelected = isSelected,
                             showLabel = showLabels || isSelected,
+                            isDarkTheme = isDarkTheme,
                         )
                     }
                 }
@@ -419,6 +450,7 @@ private fun BarPin(
     stopNumber: Int?,
     isSelected: Boolean,
     showLabel: Boolean,
+    isDarkTheme: Boolean,
 ) {
     val dotSize: Dp = when {
         stopNumber != null -> if (isSelected) 34.dp else 28.dp
@@ -449,7 +481,8 @@ private fun BarPin(
             modifier = Modifier
                 .size(dotSize)
                 .background(dotColor, CircleShape)
-                .border(2.5.dp, Color.White, CircleShape),
+                // Outline follows the theme: dark gray on the dark map, white on the light map.
+                .border(2.5.dp, if (isDarkTheme) PIN_OUTLINE_DARK else Color.White, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (stopNumber != null) {
@@ -478,6 +511,7 @@ private fun StandInMap(
     bars: List<Bar>,
     selectedBarId: String?,
     stopNumbers: Map<String, Int>,
+    isDarkTheme: Boolean,
     onPinClick: (barId: String) -> Unit,
     onMapClick: () -> Unit,
 ) {
@@ -562,6 +596,7 @@ private fun StandInMap(
                         stopNumber = stopNumber,
                         isSelected = bar.id == selectedBarId,
                         showLabel = bar.id == selectedBarId,
+                        isDarkTheme = isDarkTheme,
                     )
                 }
             }

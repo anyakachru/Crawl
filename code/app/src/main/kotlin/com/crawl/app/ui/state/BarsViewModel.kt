@@ -4,28 +4,34 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.crawl.app.data.AuthRepository
 import com.crawl.app.data.Bar
 import com.crawl.app.data.BarSource
 import com.crawl.app.data.Crawl
 import com.crawl.app.data.CrawlStatus
 import com.crawl.app.data.CrawlStop
 import com.crawl.app.data.CrowdLevel
+import com.crawl.app.data.CrowdRepository
 import com.crawl.app.data.MockBarSource
 import com.crawl.app.data.MockData
 import com.crawl.app.data.PlacesBarSource
+import com.crawl.app.data.UserRepository
 import com.cs407.crawl.BuildConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import kotlinx.coroutines.Job
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Date
+import java.util.Locale
 
 /*
  * BarsViewModel  (AC-06, AC-07, AC-08, AC-09)
@@ -50,15 +56,34 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         if (isUsingLiveData) PlacesBarSource(application, BuildConfig.MAPS_API_KEY)
         else MockBarSource()
 
-    // Start with mock bars so the screens are never empty while Places loads.
-    private val _bars = MutableStateFlow(MockData.bars)
-    val bars: StateFlow<List<Bar>> = _bars.asStateFlow()
+    private val userRepository = UserRepository()
+    private val crowdRepository = CrowdRepository()
+    private val authRepository = AuthRepository()
 
-    private val _favoriteBarIds = MutableStateFlow(MockData.currentUser.favoriteBarIds.toSet())
+    private var favoritesJob: Job? = null
+
+    // Base bar data from Places or MockData
+    private val _baseBars = MutableStateFlow(MockData.bars)
+
+    // Real-time crowd overrides from Firestore
+    private val _crowdOverrides = MutableStateFlow<Map<String, Pair<CrowdLevel, Int>>>(emptyMap())
+
+    // Combined public bars StateFlow so Places loads never overwrite crowd reports
+    val bars: StateFlow<List<Bar>> = combine(_baseBars, _crowdOverrides) { baseBars, overrides ->
+        baseBars.map { bar ->
+            val override = overrides[bar.id]
+            if (override != null) {
+                bar.copy(crowdLevel = override.first, waitMinutes = override.second)
+            } else {
+                bar
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, MockData.bars)
+
+    private val _favoriteBarIds = MutableStateFlow<Set<String>>(emptySet())
     val favoriteBarIds: StateFlow<Set<String>> = _favoriteBarIds.asStateFlow()
 
     // Bars the user tapped "Add to Crawl" on, in the order they were added.
-    // TODO (Anya): have CrawlPlannerScreen read this list.
     private val _crawlBarIds = MutableStateFlow<List<String>>(emptyList())
     val crawlBarIds: StateFlow<List<String>> = _crawlBarIds.asStateFlow()
 
@@ -79,6 +104,8 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         refreshBars()
+        observeAuthAndFavorites()
+        observeCrowdReports()
     }
 
     /** Loads the bar list. Runs at startup and again after the user allows location. */
@@ -87,7 +114,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         loadJob = viewModelScope.launch {
             try {
                 val loaded = source.loadBars()
-                if (loaded.isNotEmpty()) _bars.value = loaded
+                if (loaded.isNotEmpty()) _baseBars.value = loaded
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -97,25 +124,69 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun getBar(barId: String): Bar? = _bars.value.find { it.id == barId }
-
-    fun toggleFavorite(barId: String) {
-        _favoriteBarIds.update { favorites ->
-            if (barId in favorites) favorites - barId else favorites + barId
-        }
-    }
-
-    /** Called from the Report Crowd dialog. Updates the bar everywhere it's shown. */
-    fun reportCrowd(barId: String, level: CrowdLevel) {
-        _bars.update { bars ->
-            bars.map { bar ->
-                if (bar.id == barId) {
-                    bar.copy(crowdLevel = level, waitMinutes = estimatedWaitMinutes(level))
+    private fun observeAuthAndFavorites() {
+        viewModelScope.launch {
+            authRepository.authState.collect { user ->
+                favoritesJob?.cancel()
+                val uid = user?.uid
+                Log.d(TAG, "observeAuthAndFavorites authState emitted uid=$uid")
+                if (!uid.isNullOrBlank()) {
+                    favoritesJob = viewModelScope.launch {
+                        userRepository.observeFavorites(uid).collect { favorites ->
+                            Log.d(TAG, "observeAuthAndFavorites updated _favoriteBarIds for uid=$uid: $favorites")
+                            _favoriteBarIds.value = favorites
+                        }
+                    }
                 } else {
-                    bar
+                    Log.d(TAG, "observeAuthAndFavorites uid is null or blank; setting emptySet")
+                    _favoriteBarIds.value = emptySet()
                 }
             }
         }
+    }
+
+    private fun observeCrowdReports() {
+        viewModelScope.launch {
+            crowdRepository.observeLatestCrowdReports().collect { overrides ->
+                _crowdOverrides.value = overrides
+            }
+        }
+    }
+
+    fun getBar(barId: String): Bar? = bars.value.find { it.id == barId }
+
+    fun toggleFavorite(barId: String) {
+        val isCurrentlyFavorite = barId in _favoriteBarIds.value
+        val uid = authRepository.currentUser?.uid
+        Log.d(TAG, "BarsViewModel.toggleFavorite barId=$barId, isCurrentlyFavorite=$isCurrentlyFavorite, currentUser uid=$uid")
+        _favoriteBarIds.update { favorites ->
+            if (isCurrentlyFavorite) favorites - barId else favorites + barId
+        }
+        if (!uid.isNullOrBlank()) {
+            userRepository.toggleFavorite(
+                uid = uid,
+                barId = barId,
+                isCurrentlyFavorite = isCurrentlyFavorite,
+                onFailure = { e ->
+                    Log.w(TAG, "Reverting local favorite state for barId=$barId due to write failure: ${e.message}")
+                    _favoriteBarIds.update { favorites ->
+                        if (isCurrentlyFavorite) favorites + barId else favorites - barId
+                    }
+                }
+            )
+        } else {
+            Log.w(TAG, "BarsViewModel.toggleFavorite skipped persistence because currentUser uid is null or blank")
+        }
+    }
+
+    /** Called from the Report Crowd dialog. Updates Firestore & local overrides. */
+    fun reportCrowd(barId: String, level: CrowdLevel) {
+        val waitMinutes = estimatedWaitMinutes(level)
+        _crowdOverrides.update { current ->
+            current + (barId to Pair(level, waitMinutes))
+        }
+        val uid = authRepository.currentUser?.uid.orEmpty()
+        crowdRepository.submitReport(barId, level, waitMinutes, uid)
     }
 
     fun addToCrawl(barId: String) {
@@ -196,7 +267,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     fun endCrawl() {
         _crawlStatus.value = CrawlProgress.Planning
     }
-   
+
     fun moveCrawlStop(fromIndex: Int, toIndex: Int) {
         _crawlBarIds.update { stops ->
             if (fromIndex in stops.indices && toIndex in stops.indices) {
@@ -210,8 +281,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-
-// Map pin preview photos, cached so re-tapping a pin doesn't re-fetch it.
+    // Map pin preview photos, cached so re-tapping a pin doesn't re-fetch it.
     private val coverPhotoUrls = mutableMapOf<String, String?>()
 
     /** One photo for the Map's pin preview card (fetches just 1 to keep Places costs down). */
@@ -229,7 +299,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         if (url != null) coverPhotoUrls[barId] = url
         return url
     }
-    
+
     fun saveCrawl(
         name: String,
         existingCrawlId: String? = null,

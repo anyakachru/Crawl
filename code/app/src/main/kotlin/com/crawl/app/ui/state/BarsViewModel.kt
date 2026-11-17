@@ -110,7 +110,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     fun removeFromCrawl(barId: String) {
         _crawlBarIds.update { stops -> stops - barId }
     }
-
+    private var loadJob: Job? = null
     fun moveCrawlStop(fromIndex: Int, toIndex: Int) {
         _crawlBarIds.update { stops ->
             if (fromIndex in stops.indices && toIndex in stops.indices) {
@@ -124,7 +124,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private var loadJob: Job? = null
+
 // Map pin preview photos, cached so re-tapping a pin doesn't re-fetch it.
     private val coverPhotoUrls = mutableMapOf<String, String?>()
 

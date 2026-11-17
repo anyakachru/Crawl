@@ -24,6 +24,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Job
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 /*
  * BarsViewModel  (AC-06, AC-07, AC-08, AC-09)
@@ -63,8 +65,16 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     private val _savedCrawls = MutableStateFlow<List<Crawl>>(MockData.savedCrawls())
     val savedCrawls: StateFlow<List<Crawl>> = _savedCrawls.asStateFlow()
 
-     private var loadJob: Job? = null
+    // Whether the crawl is just planned, on its way to the first bar, or running.
+    // Adding bars never starts a crawl; only "Start crawl" (Map or Planner) does.
+    private val _crawlStatus = MutableStateFlow<CrawlProgress>(CrawlProgress.Planning)
+    val crawlStatus: StateFlow<CrawlProgress> = _crawlStatus.asStateFlow()
 
+    // Crawls the user finished, newest first (shown under "Crawl History" on Profile).
+    private val _crawlHistory = MutableStateFlow<List<CompletedCrawl>>(emptyList())
+    val crawlHistory: StateFlow<List<CompletedCrawl>> = _crawlHistory.asStateFlow()
+
+    private var loadJob: Job? = null
 
     init {
         refreshBars()
@@ -112,7 +122,78 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun removeFromCrawl(barId: String) {
+        val removedIndex = _crawlBarIds.value.indexOf(barId)
         _crawlBarIds.update { stops -> stops - barId }
+        if (removedIndex < 0) return
+
+        // Keep a running crawl pointing at the right stop.
+        val remaining = _crawlBarIds.value.size
+        _crawlStatus.update { status ->
+            when {
+                remaining == 0 -> CrawlProgress.Planning
+                status is CrawlProgress.Active && removedIndex < status.currentStop ->
+                    CrawlProgress.Active(status.currentStop - 1)
+                status is CrawlProgress.Active && status.currentStop >= remaining ->
+                    CrawlProgress.Active(remaining - 1)
+                else -> status
+            }
+        }
+    }
+
+    // --- Starting and running a crawl ---
+
+    /** "Start crawl" was tapped. The Map checks GPS: at bar 1 -> starts, otherwise shows directions. */
+    fun requestStartCrawl() {
+        if (_crawlBarIds.value.isNotEmpty()) _crawlStatus.value = CrawlProgress.HeadingToFirstStop
+    }
+
+    /** The user is at the first bar, so the crawl begins. */
+    fun startCrawl() {
+        if (_crawlBarIds.value.isNotEmpty()) _crawlStatus.value = CrawlProgress.Active(0)
+    }
+
+    /** Move on to the next bar. After the last bar, the crawl is finished. */
+    fun nextStop() {
+        val status = _crawlStatus.value as? CrawlProgress.Active ?: return
+        val next = status.currentStop + 1
+        if (next < _crawlBarIds.value.size) {
+            _crawlStatus.value = CrawlProgress.Active(next)
+        } else {
+            finishCrawl()
+        }
+    }
+
+    /**
+     * The crawl is done: save it to Crawl History and clear the current crawl,
+     * so the user can plan a new one.
+     */
+    fun finishCrawl() {
+        val stops = _crawlBarIds.value.mapNotNull { id -> getBar(id) }
+        if (stops.isNotEmpty()) {
+            val finished = CompletedCrawl(
+                id = "crawl-${System.currentTimeMillis()}",
+                finishedOn = LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, MMM d")),
+                barIds = stops.map { it.id },
+                barNames = stops.map { it.name },
+            )
+            _crawlHistory.update { history -> listOf(finished) + history }
+            _crawlStatus.value = CrawlProgress.Completed(finished)
+        } else {
+            _crawlStatus.value = CrawlProgress.Planning
+        }
+        _crawlBarIds.value = emptyList()
+    }
+
+    /** The user closed the "Crawl complete" card (e.g. tapped "Back to Home"). */
+    fun dismissCompletedCrawl() {
+        if (_crawlStatus.value is CrawlProgress.Completed) _crawlStatus.value = CrawlProgress.Planning
+    }
+
+    fun getCompletedCrawl(crawlId: String): CompletedCrawl? = _crawlHistory.value.find { it.id == crawlId }
+
+    /** Stop the crawl early (the planned list of bars is kept; nothing goes to history). */
+    fun endCrawl() {
+        _crawlStatus.value = CrawlProgress.Planning
     }
    
     fun moveCrawlStop(fromIndex: Int, toIndex: Int) {
@@ -143,7 +224,8 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
             Log.w(TAG, "Couldn't load cover photo for $barId", e)
             return null // don't cache failures; try again next tap
         }
-        coverPhotoUrls[barId] = url
+        // Only remember real photos: "no photo" may just mean the bar list hasn't loaded yet.
+        if (url != null) coverPhotoUrls[barId] = url
         return url
     }
     
@@ -233,3 +315,29 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 }
+
+/** Where the user's crawl is at. */
+sealed interface CrawlProgress {
+    /** Bars are being added/arranged; nothing has started. */
+    data object Planning : CrawlProgress
+
+    /** "Start crawl" was tapped but the user isn't at the first bar yet. */
+    data object HeadingToFirstStop : CrawlProgress
+
+    /** The crawl is running; [currentStop] is the index of the bar the user is at. */
+    data class Active(val currentStop: Int) : CrawlProgress
+
+    /** The crawl was just finished and saved to history; the Map shows a "Crawl complete" card. */
+    data class Completed(val crawl: CompletedCrawl) : CrawlProgress
+}
+
+/**
+ * A crawl the user finished. Bar names are saved too, so history still reads
+ * correctly even if the live bar list changes later.
+ */
+data class CompletedCrawl(
+    val id: String,
+    val finishedOn: String,       // e.g. "Mon, Nov 16"
+    val barIds: List<String>,
+    val barNames: List<String>,
+)

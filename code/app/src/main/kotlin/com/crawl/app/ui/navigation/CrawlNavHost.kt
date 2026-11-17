@@ -18,6 +18,7 @@ import com.crawl.app.ui.screens.BarDetailsScreen
 import com.crawl.app.ui.screens.BrowseScreen
 import com.crawl.app.ui.screens.CameraScreen
 import com.crawl.app.ui.screens.MapScreen
+import com.crawl.app.ui.screens.PastCrawlScreen
 import com.crawl.app.ui.screens.CrawlPlannerScreen
 import com.crawl.app.ui.screens.CrawlSummaryScreen
 import com.crawl.app.ui.screens.HomeScreen
@@ -25,6 +26,8 @@ import com.crawl.app.ui.screens.NotificationScreen
 import com.crawl.app.ui.screens.ProfileScreen
 import com.crawl.app.ui.screens.SavedCrawlsScreen
 import com.crawl.app.ui.state.BarsViewModel
+import com.crawl.app.ui.state.CrawlProgress
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import com.crawl.app.ui.state.DealsViewModel
 import androidx.compose.material3.Text
 import com.crawl.app.ui.screens.LoginScreen
@@ -48,6 +51,8 @@ fun CrawlNavHost(
     val favoriteBarIds by barsViewModel.favoriteBarIds.collectAsStateWithLifecycle()
     val crawlBarIds by barsViewModel.crawlBarIds.collectAsStateWithLifecycle()
     val savedCrawls by barsViewModel.savedCrawls.collectAsStateWithLifecycle()
+    val crawlStatus by barsViewModel.crawlStatus.collectAsStateWithLifecycle()
+    val crawlHistory by barsViewModel.crawlHistory.collectAsStateWithLifecycle()
 
     val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
     val startDestination = if (currentUser == null) Routes.LOGIN else Routes.HOME
@@ -96,6 +101,18 @@ fun CrawlNavHost(
                 favoriteBarIds = favoriteBarIds,
                 onToggleFavorite = barsViewModel::toggleFavorite,
                 isDarkTheme = isDarkTheme,
+                crawlStatus = crawlStatus,
+                onStartCrawl = barsViewModel::requestStartCrawl,
+                onConfirmStart = barsViewModel::startCrawl,
+                onNextStop = barsViewModel::nextStop,
+                onEndCrawl = barsViewModel::endCrawl,
+                onBackToHome = {
+                    barsViewModel.dismissCompletedCrawl()
+                    navController.navigate(Routes.HOME) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                    }
+                },
             )
         }
 
@@ -127,6 +144,17 @@ fun CrawlNavHost(
                 onRemoveBar = { barId: String -> barsViewModel.removeFromCrawl(barId) },
                 onMoveStop = { from: Int, to: Int -> barsViewModel.moveCrawlStop(from, to) },
                 onSaveCrawl = { name: String, existingId: String? -> barsViewModel.saveCrawl(name, existingCrawlId = existingId) },
+                isCrawlStarted = crawlStatus == CrawlProgress.HeadingToFirstStop || crawlStatus is CrawlProgress.Active,
+                onStartCrawl = {
+                    // Map checks GPS: starts at the first bar, otherwise shows directions to it.
+                    if (crawlStatus !is CrawlProgress.Active && crawlStatus != CrawlProgress.HeadingToFirstStop) {
+                        barsViewModel.requestStartCrawl()
+                    }
+                    navController.navigate(Routes.MAP) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                    }
+                },
                 onViewSummaryClicked = {
                     navController.navigate(
                         Routes.crawlSummary(crawlId ?: activeCrawl?.id ?: "current")
@@ -149,6 +177,9 @@ fun CrawlNavHost(
                 onCameraClick = { navController.navigate(Routes.CAMERA) },
                 onLoginClick = { navController.navigate(Routes.LOGIN) },
                 favoriteBars = bars.filter { it.id in favoriteBarIds },
+                crawlHistory = crawlHistory,
+                onCrawlHistoryClick = { crawlId -> navController.navigate(Routes.pastCrawl(crawlId)) },
+                loadPhotoUrl = barsViewModel::loadCoverPhotoUrl,
                 isDarkTheme = isDarkTheme,
                 onDarkThemeChange = onDarkThemeChange,
             )
@@ -164,6 +195,28 @@ fun CrawlNavHost(
                 },
                 onBack = { navController.popBackStack() }
             )
+        }
+
+        composable(
+            route = "${Routes.PAST_CRAWL}/{${Routes.ARG_CRAWL_ID}}",
+            arguments = listOf(navArgument(Routes.ARG_CRAWL_ID) { type = NavType.StringType }),
+        ) { entry ->
+            val crawlId = entry.arguments?.getString(Routes.ARG_CRAWL_ID).orEmpty()
+            val crawl = crawlHistory.find { it.id == crawlId }
+            if (crawl == null) {
+                Text(
+                    text = "Sorry, we couldn't find that crawl.",
+                    modifier = Modifier.fillMaxSize().wrapContentSize(),
+                )
+            } else {
+                PastCrawlScreen(
+                    crawl = crawl,
+                    bars = bars,
+                    loadPhotoUrl = barsViewModel::loadCoverPhotoUrl,
+                    onBarClick = openBar,
+                    onBack = { navController.popBackStack() },
+                )
+            }
         }
 
         composable(

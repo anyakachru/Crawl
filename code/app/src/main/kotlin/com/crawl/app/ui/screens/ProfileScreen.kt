@@ -23,13 +23,20 @@ import com.crawl.app.data.MockData
 import androidx.compose.foundation.background
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.crawl.app.data.Bar
 import com.crawl.app.ui.components.AuthDialog
 import com.crawl.app.ui.state.AuthViewModel
+import com.crawl.app.ui.theme.cardBorder
 
 @Composable
 fun ProfileScreen(
     onSavedCrawlClick: (crawlId: String) -> Unit = {},
     onNotificationsClick: () -> Unit = {},
+    onCameraClick: () -> Unit = {},
+    onLoginClick: () -> Unit = {},
+    favoriteBars: List<Bar> = emptyList(),
+    isDarkTheme: Boolean = true,
+    onDarkThemeChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     authViewModel: AuthViewModel = viewModel(),
 ) {
@@ -142,16 +149,27 @@ fun ProfileScreen(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
-                    )
+                    ),
+                    border = cardBorder(),
                 ) {
-                    if (currentUser != null) {
+                    if (currentUser != null && !currentUser!!.isAnonymous) {
                         SettingsRow("Account", onClick = { showAccount = true })
                     } else {
-                        SettingsRow("Sign In / Register", onClick = { showAuthDialog = true })
+                        SettingsRow("Sign In / Register", onClick = onLoginClick)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
+                    SettingsSwitchRow(
+                        title = "Dark Mode",
+                        checked = isDarkTheme,
+                        onCheckedChange = onDarkThemeChange
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
+
                     SettingsRow("Notifications", onClick = onNotificationsClick)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
+
+                    SettingsRow("Camera", onClick = onCameraClick)
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
                     SettingsRow("Accessibility")
@@ -227,7 +245,8 @@ private fun SavedCrawlCard(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
-        )
+        ),
+        border = cardBorder(),
     ) {
         Row(
             modifier = Modifier
@@ -286,6 +305,34 @@ private fun SavedCrawlCard(
 }
 
 
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium
+        )
+
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
+    }
+}
 
 @Composable
 private fun SettingsRow(

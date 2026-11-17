@@ -26,17 +26,29 @@ import com.crawl.app.ui.screens.ProfileScreen
 import com.crawl.app.ui.state.BarsViewModel
 import com.crawl.app.ui.state.DealsViewModel
 import androidx.compose.material3.Text
+import com.crawl.app.ui.screens.LoginScreen
+import com.crawl.app.ui.state.AuthViewModel
 
+// AI usage: I had AI help me build out some of these features (wiring the
+// map's preview card actions and Track my crawl into the screen) and help me
+// debug what was already here.
 @Composable
 fun CrawlNavHost(
     navController: NavHostController,
     barsViewModel: BarsViewModel,
-    modifier: Modifier = Modifier
+    isDarkTheme: Boolean = true,
+    onDarkThemeChange: (Boolean) -> Unit = {},
+    modifier: Modifier = Modifier,
+    authViewModel: AuthViewModel = viewModel(),
 ) {
     val openBar: (String) -> Unit = { id -> navController.navigate(Routes.barDetails(id)) }
 
     val bars by barsViewModel.bars.collectAsStateWithLifecycle()
     val favoriteBarIds by barsViewModel.favoriteBarIds.collectAsStateWithLifecycle()
+    val crawlBarIds by barsViewModel.crawlBarIds.collectAsStateWithLifecycle()
+
+    val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
+    val startDestination = if (currentUser == null) Routes.LOGIN else Routes.HOME
 
     // Live deals from Firestore (published weekly by the LLM pipeline)
     val dealsViewModel: DealsViewModel = viewModel()
@@ -44,7 +56,7 @@ fun CrawlNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = Routes.HOME,
+        startDestination = startDestination,
         modifier = modifier,
     ) {
         composable(Routes.HOME) {
@@ -70,6 +82,14 @@ fun CrawlNavHost(
                 bars = bars,
                 onBarClick = openBar,
                 showGoogleMap = barsViewModel.isUsingLiveData,
+                crawlBars = crawlBarIds.mapNotNull { id -> bars.find { it.id == id } },
+                onOpenPlanner = { navController.navigate(Routes.CRAWL_PLANNER) },
+                onAddToCrawl = barsViewModel::addToCrawl,
+                onRemoveFromCrawl = barsViewModel::removeFromCrawl,
+                loadPhotoUrl = barsViewModel::loadCoverPhotoUrl,
+                favoriteBarIds = favoriteBarIds,
+                onToggleFavorite = barsViewModel::toggleFavorite,
+                isDarkTheme = isDarkTheme,
             )
         }
 
@@ -84,8 +104,12 @@ fun CrawlNavHost(
             ),
         ) { entry ->
             val crawlId = entry.arguments?.getString(Routes.ARG_CRAWL_ID)
-            // TODO (Anya): replace with CrawlPlannerScreen(crawlId = crawlId, ...)
             CrawlPlannerScreen(
+                bars = bars,
+                crawlBarIds = crawlBarIds,
+                onAddBar = { barId -> barsViewModel.addToCrawl(barId) },
+                onRemoveBar = { barId -> barsViewModel.removeFromCrawl(barId) },
+                onMoveStop = { from, to -> barsViewModel.moveCrawlStop(from, to) },
                 onViewSummaryClicked = {
                     navController.navigate(
                         Routes.crawlSummary(crawlId ?: "current")
@@ -98,6 +122,11 @@ fun CrawlNavHost(
             ProfileScreen(
                 onSavedCrawlClick = { crawlId -> navController.navigate(Routes.crawlPlanner(crawlId)) },
                 onNotificationsClick = { navController.navigate(Routes.NOTIFICATIONS) },
+                onCameraClick = { navController.navigate(Routes.CAMERA) },
+                onLoginClick = { navController.navigate(Routes.LOGIN) },
+                favoriteBars = bars.filter { it.id in favoriteBarIds },
+                isDarkTheme = isDarkTheme,
+                onDarkThemeChange = onDarkThemeChange,
             )
         }
 
@@ -137,8 +166,9 @@ fun CrawlNavHost(
             route = "${Routes.CRAWL_SUMMARY}/{${Routes.ARG_CRAWL_ID}}",
             arguments = listOf(navArgument(Routes.ARG_CRAWL_ID) { type = NavType.StringType }),
         ) { entry ->
-            // TODO (Anya): replace with CrawlSummaryScreen(crawlId = crawlId, onBack = { navController.popBackStack() })
             CrawlSummaryScreen(
+                bars = bars,
+                crawlBarIds = crawlBarIds,
                 onBackToPlannerClicked = {
                     navController.popBackStack()
                 }
@@ -154,6 +184,25 @@ fun CrawlNavHost(
         composable(Routes.NOTIFICATIONS) {
             NotificationScreen(
                 onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Routes.LOGIN) {
+            LoginScreen(
+                onLoginSuccess = {
+                    if (!navController.popBackStack()) {
+                        navController.navigate(Routes.HOME) {
+                            popUpTo(Routes.LOGIN) { inclusive = true }
+                        }
+                    }
+                },
+                onContinueAsGuest = {
+                    if (!navController.popBackStack()) {
+                        navController.navigate(Routes.HOME) {
+                            popUpTo(Routes.LOGIN) { inclusive = true }
+                        }
+                    }
+                }
             )
         }
     }

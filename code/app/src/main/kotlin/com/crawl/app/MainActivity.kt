@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -39,9 +41,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.crawl.app.data.MockData
+
 import com.crawl.app.ui.screens.BrowseScreen
 import com.crawl.app.ui.screens.ProfileScreen
+import com.crawl.app.ui.state.ThemeViewModel
 
 /*
  * MainActivity — app entry point, NavHost, and bottom navigation (AC-01, AC-02).
@@ -65,9 +68,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            // TODO: swap MaterialTheme for the theme in Theme.kt (e.g. CrawlTheme { ... })
-            CrawlTheme {
-                CrawlApp()
+            val themeViewModel: ThemeViewModel = viewModel()
+            val isDarkTheme by themeViewModel.isDarkTheme.collectAsStateWithLifecycle()
+
+            CrawlTheme(darkTheme = isDarkTheme) {
+                CrawlApp(
+                    isDarkTheme = isDarkTheme,
+                    onDarkThemeChange = { themeViewModel.setDarkTheme(it) }
+                )
             }
         }
     }

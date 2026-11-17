@@ -73,6 +73,7 @@ Write success before code. Each criterion describes **observable behavior** that
 | AC-13 | Bars always open the right details page | Tapping a bar on Home, Browse, Map, or Profile opens the details page for that exact bar (same name shown), and Back returns to the previous screen. | US-01–US-05 | Must have |
 | AC-14 | End-to-end click-through | Starting from Home, a tester can reach all 7 screens and return, with no crashes, blank screens, or buttons that do nothing. | US-01–US-05 | Must have |
 | AC-15 | About Crawl page | Tapping "About Crawl" in the Profile settings menu opens a page showing the app name and version, "What is Crawl?", "Our Goal", "What You Can Do", and "Meet the Team" sections; swiping down or tapping outside closes it and returns to Profile. | — | Nice to have |
+| AC-16 | Track my crawl on the map | When the crawl has at least one stop, the Map shows a "Track my crawl" button; tapping it hides all other bars, numbers the crawl's stops in order, draws the walking route between them, and shows the total walk time and distance. Tapping a stop shows "Stop X of Y" and the walk time to the next stop, and the user's location appears on the map if location access was allowed. Tapping "Show all bars" returns to the normal map. | US-07 | Should have |
 
 ## 4. Quality Requirements
 

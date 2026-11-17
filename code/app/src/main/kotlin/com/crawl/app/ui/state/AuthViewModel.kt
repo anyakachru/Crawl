@@ -53,13 +53,23 @@ class AuthViewModel(
         }
     }
 
+    fun validatePassword(pass: String): String? {
+        if (pass.length < 8) return "Password must be at least 8 characters long."
+        if (!pass.any { it.isUpperCase() }) return "Password must contain at least one uppercase letter (A-Z)."
+        if (!pass.any { it.isLowerCase() }) return "Password must contain at least one lowercase letter (a-z)."
+        if (!pass.any { it.isDigit() }) return "Password must contain at least one number (0-9)."
+        if (!pass.any { !it.isLetterOrDigit() }) return "Password must contain at least one special character (!@#$%^&*)."
+        return null
+    }
+
     fun signUp(email: String, pass: String, displayName: String? = null, onSuccess: () -> Unit = {}) {
         if (email.isBlank() || pass.isBlank()) {
             _errorMessage.value = "Email and password cannot be empty."
             return
         }
-        if (pass.length < 6) {
-            _errorMessage.value = "Password must be at least 6 characters."
+        val passError = validatePassword(pass)
+        if (passError != null) {
+            _errorMessage.value = passError
             return
         }
 

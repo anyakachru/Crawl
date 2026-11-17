@@ -73,7 +73,6 @@ fun CrawlNavHost(
                     barsViewModel.loadCrawl(id)
                     navController.navigate(Routes.crawlPlanner(id))
                 },
-                onBrowseClick = { navController.navigate(Routes.BROWSE) },
                 onStartCrawlClick = { navController.navigate(Routes.CRAWL_PLANNER) },
                 onOpenCamera = { navController.navigate(Routes.CAMERA) },
             )
@@ -193,7 +192,8 @@ fun CrawlNavHost(
                     barsViewModel.loadCrawl(crawlId)
                     navController.navigate(Routes.crawlPlanner(crawlId))
                 },
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                loadPhotoUrl = barsViewModel::loadCoverPhotoUrl,
             )
         }
 

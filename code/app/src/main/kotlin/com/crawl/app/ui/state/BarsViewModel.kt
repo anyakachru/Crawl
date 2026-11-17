@@ -94,6 +94,23 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         _crawlBarIds.update { stops -> if (barId in stops) stops else stops + barId }
     }
 
+    fun removeFromCrawl(barId: String) {
+        _crawlBarIds.update { stops -> stops - barId }
+    }
+
+    fun moveCrawlStop(fromIndex: Int, toIndex: Int) {
+        _crawlBarIds.update { stops ->
+            if (fromIndex in stops.indices && toIndex in stops.indices) {
+                stops.toMutableList().apply {
+                    val item = removeAt(fromIndex)
+                    add(toIndex, item)
+                }
+            } else {
+                stops
+            }
+        }
+    }
+
     suspend fun loadPhotoUrls(barId: String): List<String> =
         try {
             source.loadPhotoUrls(barId)

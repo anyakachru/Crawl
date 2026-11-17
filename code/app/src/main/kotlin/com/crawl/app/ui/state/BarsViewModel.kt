@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Job
 
 /*
  * BarsViewModel  (AC-06, AC-07, AC-08, AC-09)

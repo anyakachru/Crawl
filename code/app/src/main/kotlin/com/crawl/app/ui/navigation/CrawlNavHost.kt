@@ -29,6 +29,9 @@ import androidx.compose.material3.Text
 import com.crawl.app.ui.screens.LoginScreen
 import com.crawl.app.ui.state.AuthViewModel
 
+// AI usage: I had AI help me build out some of these features (wiring the
+// map's preview card actions into the screen) and help me debug what was
+// already here.
 @Composable
 fun CrawlNavHost(
     navController: NavHostController,
@@ -79,6 +82,12 @@ fun CrawlNavHost(
                 bars = bars,
                 onBarClick = openBar,
                 showGoogleMap = barsViewModel.isUsingLiveData,
+                crawlBars = crawlBarIds.mapNotNull { id -> bars.find { it.id == id } },
+                onAddToCrawl = barsViewModel::addToCrawl,
+                onRemoveFromCrawl = barsViewModel::removeFromCrawl,
+                loadPhotoUrl = barsViewModel::loadCoverPhotoUrl,
+                favoriteBarIds = favoriteBarIds,
+                onToggleFavorite = barsViewModel::toggleFavorite,
             )
         }
 

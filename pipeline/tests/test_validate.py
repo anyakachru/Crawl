@@ -135,28 +135,3 @@ def test_split_event_is_merged():
     b = {"title": "karaoke", "days": ["Thursday"], "date": None, "start_time": None, "end_time": "01:00"}
     merged = dedupe_events([a, b])
     assert len(merged) == 1 and merged[0]["end_time"] == "01:00"
-
-
-# --- hours ---
-from crawl_agent.validate import clean_hours, merge_hours
-
-
-def test_daily_hours_expand_to_seven_days():
-    kept, _ = clean_hours([{"day": "Daily", "open": "11am", "close": "2am", "closed": False,
-                            "evidence": "Open daily 11am-2am"}], "Open daily 11am-2am", "u")
-    assert len(kept) == 7 and kept[0]["open"] == "11:00" and kept[0]["close"] == "02:00"
-
-
-def test_hours_without_times_are_dropped_unless_closed():
-    raw = [{"day": "Monday", "open": None, "close": None, "closed": False, "evidence": "Monday"},
-           {"day": "Tuesday", "open": None, "close": None, "closed": True, "evidence": "Tuesday closed"}]
-    kept, dropped = clean_hours(raw, "Monday ... Tuesday closed", "u")
-    assert [h["day"] for h in kept] == ["Tuesday"] and "missing open or close" in dropped[0]
-
-
-def test_first_page_wins_when_merging_hours():
-    a = {"day": "Friday", "open": "16:00", "close": "02:00", "closed": False, "source_url": "home"}
-    b = {"day": "Friday", "open": "11:00", "close": "02:30", "closed": False, "source_url": "other"}
-    c = {"day": "Monday", "open": "16:00", "close": "02:00", "closed": False, "source_url": "other"}
-    merged = merge_hours([a, b, c])
-    assert [h["day"] for h in merged] == ["Monday", "Friday"] and merged[1]["source_url"] == "home"

@@ -9,6 +9,7 @@ thing around the user's location (PlacesBarSource.kt).
 """
 import csv
 import math
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -17,7 +18,19 @@ import requests
 from . import config
 
 SEARCH_URL = "https://places.googleapis.com/v1/places:searchText"
-FIELDS = "places.id,places.displayName,places.formattedAddress,places.websiteUri,places.location"
+FIELDS = ("places.id,places.displayName,places.formattedAddress,places.websiteUri,places.location,"
+          "places.primaryType,places.types,places.businessStatus")
+
+# Google's main type for places that are mainly bars. Places whose main type is something
+# else (restaurant, hotel, bowling alley...) are skipped, even if they have a bar inside.
+# Restaurants and hotels are never kept. Bars you want anyway go in bars.csv
+# (CSV bars are never filtered out).
+BAR_TYPES = {
+    "bar", "bar_and_grill", "beer_garden", "brewery", "brewpub", "cocktail_bar", "gastropub",
+    "hookah_bar", "irish_pub", "lounge_bar", "pub", "sports_bar", "wine_bar", "night_club", "karaoke",
+    "live_music_venue",
+}
+
 PAGE_SIZE = 20          # the most Places returns per search
 MAX_DEPTH = 7           # how many times a full tile can be cut into 4 (7 cuts = tiles about 400 ft wide)
 METERS_PER_MILE = 1609.344
@@ -105,6 +118,7 @@ def find_bars_near(
 
     waiting = tile_around(lat, lng, radius).split()
     found: dict[str, tuple[float, BarSite]] = {}   # place id -> (meters from center, bar)
+    skipped: dict[str, str] = {}                     # place id -> "Name (reason)"
     searches = 0
     while waiting and searches < max_searches:
         tile = min(waiting, key=lambda t: t.distance_from(lat, lng))
@@ -120,9 +134,14 @@ def find_bars_near(
             meters = distance_meters(lat, lng, loc["latitude"], loc["longitude"])
             if meters > radius or place["id"] in found:
                 continue  # tiles are square, the search area is a circle
+            name = place.get("displayName", {}).get("text", "Unknown bar")
+            reason = skip_reason(place)
+            if reason:
+                skipped[place["id"]] = f"{name} ({reason})"
+                continue
             found[place["id"]] = (meters, BarSite(
                 place_id=place["id"],
-                name=place.get("displayName", {}).get("text", "Unknown bar"),
+                name=name,
                 address=place.get("formattedAddress", ""),
                 website=place.get("websiteUri"),
             ))
@@ -132,8 +151,34 @@ def find_bars_near(
     if waiting and searches >= max_searches:
         log(f"Stopped at {max_searches} Google searches; some bars farther out may be missing "
             "(raise MAX_PLACES_SEARCHES in config.py to look further).")
-    log(f"Google Places: {searches} searches, {len(found)} bars within {radius_miles:g} miles.")
+    log(f"Google Places: {searches} searches, {len(found)} bars within {radius_miles:g} miles, "
+        f"{len(skipped)} skipped (closed, or not mainly a bar).")
+    if skipped:
+        log("  Skipped: " + "; ".join(sorted(skipped.values())))
     return [bar for _, bar in sorted(found.values(), key=lambda pair: pair[0])]
+
+
+def skip_reason(place: dict) -> str | None:
+    """Why a Google place shouldn't be scraped, or None if it should."""
+    status = place.get("businessStatus", "OPERATIONAL")
+    if status == "CLOSED_PERMANENTLY":
+        return "permanently closed"
+    if status == "CLOSED_TEMPORARILY":
+        return "temporarily closed"
+    if is_hotel(place):
+        return "hotel"
+    main_type = place.get("primaryType")
+    if main_type and main_type not in BAR_TYPES:
+        return main_type.replace("_", " ")   # e.g. "american restaurant", "coffee shop"
+    return None   # a bar (or Google didn't say -> keep it rather than risk losing a real bar)
+
+
+def is_hotel(place: dict) -> bool:
+    """Hotel bars and lounges: Google lists them as hotels/lodging, or their website is a hotel page."""
+    types = set(place.get("types") or []) | {place.get("primaryType") or ""}
+    if types & {"hotel", "lodging", "motel", "resort_hotel", "extended_stay_hotel", "inn", "bed_and_breakfast"}:
+        return True
+    return "hotel" in (place.get("websiteUri") or "").lower()
 
 
 def _simple(name: str) -> str:

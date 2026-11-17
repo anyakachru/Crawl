@@ -62,13 +62,3 @@ def test_old_output_without_events_still_publishes():
     old_bar = {"place_id": "kk", "name": "KK", "website": None, "status": "ok", "deals": [DEAL]}
     plan = plan_publish(output(old_bar), {})
     assert len(plan["deals"]) == 1 and plan["events"] == {}
-
-
-
-def test_hours_are_published_on_bar_status_only_when_found():
-    hours = [{"day": "Monday", "open": "16:00", "close": "02:00", "closed": False, "source_url": "home"}]
-    with_hours = dict(bar("kk", "ok"), hours=hours)
-    plan = plan_publish(output(with_hours, bar("wandos", "ok")), {})
-    assert plan["bar_status"]["kk"]["hours"] == [{"day": "Monday", "open": "16:00", "close": "02:00", "closed": False}]
-    assert plan["bar_status"]["kk"]["hours_source"] == "home"
-    assert "hours" not in plan["bar_status"]["wandos"]      # not found this run -> old hours kept in Firestore

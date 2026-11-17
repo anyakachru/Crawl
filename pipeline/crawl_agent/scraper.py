@@ -104,6 +104,33 @@ def find_deal_media(html: str, base_url: str, limit: int = config.MAX_MEDIA_PER_
     return sorted(scored, key=lambda u: -scored[u])[:limit]
 
 
+# Sites the agent can't read (logins) or that aren't useful for deals.
+UNREADABLE_SITES = ("facebook.com", "instagram.com", "tiktok.com", "twitter.com", "x.com", "yelp.com",
+                    "tripadvisor.", "doordash.com", "ubereats.com", "grubhub.com", "google.com", "youtube.com")
+
+
+def is_unreadable(url: str) -> bool:
+    host = urlparse(url).netloc.lower().removeprefix("www.")
+    return any(host == s or host.endswith("." + s) or (s.endswith(".") and s in host) for s in UNREADABLE_SITES)
+
+
+def all_site_links(html: str, base_url: str, limit: int = 150) -> list[tuple[str, str]]:
+    """Every same-site link on a page as (link text, url), for Gemini to choose from."""
+    soup = BeautifulSoup(html, "html.parser")
+    site = urlparse(base_url).netloc.removeprefix("www.")
+    links: dict[str, str] = {}
+    for a in soup.find_all("a", href=True):
+        url = urljoin(base_url, a["href"]).split("#")[0]
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https") or parsed.netloc.removeprefix("www.") != site:
+            continue
+        if url.rstrip("/") == base_url.rstrip("/") or url in links:
+            continue
+        text = " ".join(a.get_text(" ").split())[:80] or (a.get("title") or a.get("aria-label") or "")[:80]
+        links[url] = text
+    return [(text, url) for url, text in list(links.items())[:limit]]
+
+
 class PoliteFetcher:
     """Downloads pages while respecting robots.txt and rate limits."""
 
@@ -150,6 +177,19 @@ class PoliteFetcher:
         if resp.status_code != 200 or "html" not in resp.headers.get("Content-Type", ""):
             return None
         return resp.text
+
+    def resolve(self, url: str) -> str | None:
+        """Google search results come as redirect links: find the real page they point to."""
+        if "vertexaisearch.cloud.google.com" not in url:
+            return url
+        for method in (self.session.head, self.session.get):
+            try:
+                resp = method(url, allow_redirects=False, timeout=config.REQUEST_TIMEOUT_SECONDS)
+            except requests.RequestException:
+                continue
+            if resp.headers.get("Location"):
+                return resp.headers["Location"]
+        return None
 
     def get_media(self, url: str) -> tuple[bytes, str] | None:
         """(file bytes, mime type) for an image or PDF, or None if blocked / too big / not media."""

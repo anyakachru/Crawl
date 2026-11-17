@@ -5,27 +5,27 @@ The agent loop: for every bar -> visit site -> find deal/event pages (and specia
 import hashlib
 import re
 from datetime import date, datetime, timezone
+from urllib.parse import urlparse
 
 from . import config
 from .llm import Extractor
 from .places import BarSite
-from .scraper import PoliteFetcher, find_deal_links, find_deal_media, html_to_text
+from .scraper import PoliteFetcher, all_site_links, find_deal_links, find_deal_media, html_to_text, is_unreadable
 from .storage import Storage
-from .validate import clean_deals, clean_events, clean_hours, dedupe, dedupe_events, merge_hours
+from .validate import clean_deals, clean_events, dedupe, dedupe_events
 
 # Cheap pre-check: skip the LLM for pages that obviously have no deals or events.
 HINTS = (
     "$", "special", "happy hour", "half off", "half-price", "deal", "pitcher", "% off", "bogo",
     "trivia", "karaoke", "live music", "band", "dj", "bingo", "open mic", "comedy", "event",
-    "watch party", "line danc", "hours", "open daily", "closed",
+    "watch party", "line danc",
 )
-_CLOCK = re.compile(r"\b\d{1,2}(:\d{2})?\s*(am|pm|a\.m\.|p\.m\.)", re.IGNORECASE)  # "4pm", "11:30 a.m."
 
 
 def looks_like_deals(text: str) -> bool:
     """True if the page mentions anything that could be a deal or an event."""
     lower = text.lower()
-    return any(hint in lower for hint in HINTS) or bool(_CLOCK.search(text))
+    return any(hint in lower for hint in HINTS)
 
 
 def _norm(url: str) -> str:
@@ -85,11 +85,65 @@ def read_media(bar: BarSite, media_url: str, fetcher: PoliteFetcher, extractor: 
     return text
 
 
+GENERIC_NAME_WORDS = {"the", "bar", "pub", "grill", "grille", "tavern", "saloon", "lounge", "club", "and",
+                      "madison", "sports", "restaurant", "tap", "house", "company", "co"}
+
+
+def name_on_page(bar_name: str, text: str) -> bool:
+    """True if the page mentions the bar (by a distinctive word of its name, e.g. "Red Rock")."""
+    words = [w for w in re.findall(r"[a-z0-9']+", bar_name.lower()) if w not in GENERIC_NAME_WORDS and len(w) >= 3]
+    lower = text.lower()
+    return any(w in lower for w in words) if words else bar_name.lower() in lower
+
+
+def _same_site(url: str, other: str | None) -> bool:
+    return bool(other) and urlparse(url).netloc.removeprefix("www.") == urlparse(other).netloc.removeprefix("www.")
+
+
+def gemini_pick_links(bar: BarSite, home_url: str, home_html: str, extractor, storage: Storage, stats: dict) -> list[str]:
+    """Gemini picks the homepage links that lead to specials/events (cached until the links change)."""
+    links = all_site_links(home_html, home_url)
+    if not links:
+        return []
+    key = storage.save_page(f"links:{home_url}", "\n".join(f"{t} | {u}" for t, u in links))
+    cached = storage.get_extraction(f"links:{home_url}", key, extractor.model_name, f"links-{config.SEARCH_VERSION}")
+    if cached is not None:
+        stats["cache_hits"] += 1
+        return cached.get("urls", [])
+    urls = extractor.pick_links(bar.name, links)
+    stats["llm_calls"] += 1
+    stats["link_picks"] += 1
+    storage.save_extraction(f"links:{home_url}", key, extractor.model_name, f"links-{config.SEARCH_VERSION}",
+                            {"urls": urls})
+    return urls
+
+
+def gemini_search(bar: BarSite, fetcher, extractor, storage: Storage, stats: dict, today: date) -> list[str]:
+    """Pages Gemini finds with Google Search. Searched at most once a week per bar (cached)."""
+    year, week, _ = today.isocalendar()
+    key, kind = f"search:{bar.place_id}", f"search-{config.SEARCH_VERSION}"
+    cached = storage.get_extraction(key, f"{year}-W{week}", extractor.model_name, kind)
+    if cached is not None:
+        stats["cache_hits"] += 1
+        return cached.get("urls", [])
+    found = extractor.search_pages(bar.name, bar.address)
+    stats["llm_calls"] += 1
+    stats["web_searches"] += 1
+    urls: list[str] = []
+    for url in found:
+        real = getattr(fetcher, "resolve", lambda u: u)(url)   # Google gives redirect links
+        if real and not is_unreadable(real) and real not in urls:
+            urls.append(real)
+    urls = urls[: config.MAX_SEARCH_RESULTS]
+    storage.save_extraction(key, f"{year}-W{week}", extractor.model_name, kind, {"urls": urls})
+    return urls
+
+
 def _as_extraction(raw) -> dict:
-    """Cached answers from before events/hours existed were just a list of deals."""
+    """Cached answers from before events existed were just a list of deals."""
     if isinstance(raw, list):
-        return {"deals": raw, "events": [], "hours": []}
-    return {"deals": raw.get("deals", []), "events": raw.get("events", []), "hours": raw.get("hours", [])}
+        return {"deals": raw, "events": []}
+    return {"deals": raw.get("deals", []), "events": raw.get("events", [])}
 
 
 def process_bar(
@@ -100,32 +154,38 @@ def process_bar(
         stats: dict,
         today: date | None = None,
 ) -> dict:
+    today = today or date.today()
     result = {
         "place_id": bar.place_id,
         "name": bar.name,
         "address": bar.address,
         "website": bar.website,
         "status": "",
+        "found_by": None,        # "website", "gemini_link_pick" or "gemini_web_search"
         "pages_checked": [],
         "media_checked": [],
         "sources_used": [],
         "deals": [],
         "events": [],
-        "hours": [],
         "dropped": [],
     }
     # Where to look, in order: the bar's website (with extra_urls), then each backup_url.
     # A backup is only tried if everything before it found no deals or events.
-    sources = ([(bar.website, bar.extra_urls)] if bar.website else []) + [(u, []) for u in bar.backup_urls]
-    if not sources:
+    sources = ([(bar.website, bar.extra_urls)] if bar.website and not is_unreadable(bar.website) else [])
+    sources += [(u, []) for u in bar.backup_urls]
+    can_search = extractor is not None and config.GEMINI_WEB_SEARCH and hasattr(extractor, "search_pages")
+    if not sources and not can_search:
         result["status"] = "no_website"
         return result
 
     all_deals: list[dict] = []
     all_events: list[dict] = []
-    all_hours: list[dict] = []
+    media_left = [config.MAX_MEDIA_PER_BAR]
 
-    def read(text_url: str, text: str, source_url: str) -> None:
+    def found_something() -> bool:
+        return bool(all_deals or all_events)
+
+    def read(text_url: str, text: str, source_url: str, note: str = "") -> None:
         """LLM (or cache) -> validate -> collect, for one page or one transcribed image/PDF."""
         page_hash = storage.save_page(text_url, text)
         if extractor is None or not looks_like_deals(text):
@@ -134,65 +194,110 @@ def process_bar(
         if raw is not None:
             stats["cache_hits"] += 1
         else:
-            raw = extractor.extract(bar.name, text_url, text, bar.address)
+            raw = extractor.extract(bar.name, text_url, note + text, bar.address)
             stats["llm_calls"] += 1
             storage.save_extraction(text_url, page_hash, extractor.model_name, config.PROMPT_VERSION, raw)
         raw = _as_extraction(raw)
 
-        kept, dropped = clean_deals(raw["deals"], text, source_url)
+        kept, dropped = clean_deals(raw["deals"], text, source_url)    # evidence must be on the real page
         all_deals.extend(kept)
         result["dropped"].extend(dropped)
         kept_events, dropped_events = clean_events(raw["events"], text, source_url, today)
         all_events.extend(kept_events)
         result["dropped"].extend(dropped_events)
-        kept_hours, dropped_hours = clean_hours(raw["hours"], text, source_url)
-        all_hours.extend(kept_hours)
-        result["dropped"].extend(dropped_hours)
 
+    def check_page(url: str, html: str, note: str = "") -> None:
+        """Read one page's text, then any specials images/PDFs on it."""
+        if url in result["pages_checked"]:
+            return
+        result["pages_checked"].append(url)
+        read(url, html_to_text(html), url, note)
+        if extractor is None:
+            return
+        for media_url in find_deal_media(html, url):
+            if media_left[0] <= 0 or media_url in result["media_checked"]:
+                continue
+            media_left[0] -= 1
+            try:
+                text = read_media(bar, media_url, fetcher, extractor, storage, stats)
+            except Exception as e:  # one unreadable flyer shouldn't lose the bar's other deals
+                result["dropped"].append(f"couldn't read image/PDF {media_url}: {e}")
+                continue
+            if text:
+                result["media_checked"].append(media_url)
+                read(media_url, text, url, note)
+
+    # 1. The bar's website (and backups): homepage + deal-looking links, like before
+    home: tuple[str, str] | None = None
     reached_any = False
     for start_url, extra_urls in sources:
-        if extractor is not None and (all_deals or all_events):
+        if extractor is not None and found_something():
             break  # found something already: no need for backups
         start_html = fetcher.get(start_url)
         if start_html is None:
             result["dropped"].append(f"couldn't open {start_url}")
             continue
         reached_any = True
+        home = home or (start_url, start_html)
         result["sources_used"].append(start_url)
-        pages = collect_pages(bar, fetcher, start_html, start_url, extra_urls)
+        for url, html in collect_pages(bar, fetcher, start_html, start_url, extra_urls):
+            check_page(url, html)
+    if found_something():
+        result["found_by"] = "website"
 
-        media: list[tuple[str, str]] = []  # (image/PDF url, page it was on)
-        for url, html in pages:
+    # 2. Nothing yet: Gemini looks at ALL the homepage's links and picks the deal pages
+    if (extractor is not None and not found_something() and home and config.GEMINI_PICKS_LINKS
+            and hasattr(extractor, "pick_links")):
+        try:
+            picked = gemini_pick_links(bar, home[0], home[1], extractor, storage, stats)
+        except Exception as e:   # a Gemini hiccup here shouldn't lose the bar
+            picked = []
+            result["dropped"].append(f"Gemini couldn't pick links: {e}")
+        for url in picked:
             if url in result["pages_checked"]:
                 continue
-            result["pages_checked"].append(url)
-            read(url, html_to_text(html), url)
-            for media_url in find_deal_media(html, url):
-                if all(media_url != m for m, _ in media) and media_url not in result["media_checked"]:
-                    media.append((media_url, url))
+            html = fetcher.get(url)
+            if html:
+                check_page(url, html)
+        if found_something():
+            result["found_by"] = "gemini_link_pick"
 
-        if extractor is not None:
-            for media_url, page_url in media[: config.MAX_MEDIA_PER_BAR]:
-                try:
-                    text = read_media(bar, media_url, fetcher, extractor, storage, stats)
-                except Exception as e:  # one unreadable flyer shouldn't lose the bar's other deals
-                    result["dropped"].append(f"couldn't read image/PDF {media_url}: {e}")
-                    continue
-                if text:
-                    result["media_checked"].append(media_url)
-                    read(media_url, text, page_url)
-
-    if not reached_any:
-        result["status"] = "blocked_or_unreachable"
-        return result
+    # 3. Still nothing: Gemini searches Google for pages listing the bar's specials
+    if can_search and not found_something():
+        try:
+            search_urls = gemini_search(bar, fetcher, extractor, storage, stats, today)
+        except Exception as e:   # e.g. search limit reached: keep going without it
+            search_urls = []
+            result["dropped"].append(f"Gemini web search failed: {e}")
+        for url in search_urls:
+            if url in result["pages_checked"]:
+                continue
+            html = fetcher.get(url)
+            if not html:
+                continue
+            reached_any = True
+            if _same_site(url, bar.website):
+                check_page(url, html)
+            elif name_on_page(bar.name, html_to_text(html)):
+                # A guide or listing site: it may cover many bars, so tell Gemini which one we want
+                check_page(url, html, note=f"(This page is from {urlparse(url).netloc}, not the bar's own "
+                                           f"website, and may list many bars. Only include specials and "
+                                           f"events of {bar.name}.)\n")
+            else:
+                result["dropped"].append(f"search result {url} doesn't mention {bar.name}")
+        if found_something():
+            result["found_by"] = "gemini_web_search"
 
     result["deals"] = dedupe(all_deals)
     result["events"] = dedupe_events(all_events)
-    result["hours"] = merge_hours(all_hours)
     if extractor is None:
-        result["status"] = "fetched_only"
+        result["status"] = "fetched_only" if reached_any else ("no_website" if not sources else "blocked_or_unreachable")
+    elif found_something():
+        result["status"] = "ok"
+    elif not reached_any:
+        result["status"] = "no_website" if not sources else "blocked_or_unreachable"
     else:
-        result["status"] = "ok" if (result["deals"] or result["events"]) else "no_deals_found"
+        result["status"] = "no_deals_found"
     return result
 
 
@@ -205,7 +310,8 @@ def run_agent(
         today: date | None = None,
 ) -> dict:
     stats = {"bars": len(bars), "bars_with_deals": 0, "deals": 0, "events": 0, "dropped": 0,
-             "llm_calls": 0, "cache_hits": 0, "media_read": 0, "bars_with_hours": 0}
+             "llm_calls": 0, "cache_hits": 0, "media_read": 0,
+             "link_picks": 0, "web_searches": 0}
     results = []
     for i, bar in enumerate(bars, 1):
         log(f"[{i}/{len(bars)}] {bar.name} ...")
@@ -213,14 +319,14 @@ def run_agent(
             r = process_bar(bar, fetcher, extractor, storage, stats, today)
         except Exception as e:  # one bad site or API hiccup shouldn't stop the whole run
             r = {"place_id": bar.place_id, "name": bar.name, "address": bar.address, "website": bar.website,
-                 "status": f"error: {e}", "pages_checked": [], "media_checked": [], "sources_used": [], "deals": [], "events": [], "hours": [],
+                 "status": f"error: {e}", "pages_checked": [], "media_checked": [], "sources_used": [], "found_by": None, "deals": [], "events": [],
                  "dropped": []}
+        how = {"gemini_link_pick": " (Gemini picked the page)",
+               "gemini_web_search": " (found with Google search)"}.get(r.get("found_by"), "")
         log(f"      {r['status']}: {len(r['deals'])} deals, {len(r['events'])} events, "
-            f"hours for {len(r.get('hours', []))}/7 days, "
-            f"{len(r['dropped'])} dropped")
+            f"{len(r['dropped'])} dropped{how}")
         stats["deals"] += len(r["deals"])
         stats["events"] += len(r["events"])
-        stats["bars_with_hours"] += 1 if r.get("hours") else 0
         stats["dropped"] += len(r["dropped"])
         stats["bars_with_deals"] += 1 if (r["deals"] or r["events"]) else 0
         results.append(r)

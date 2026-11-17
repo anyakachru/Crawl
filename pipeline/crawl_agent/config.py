@@ -25,7 +25,7 @@ OUTPUT_PATH = PIPELINE_DIR / "output" / "deals.json"  # final result the app rea
 # SEARCH_RADIUS_MILES of SEARCH_CENTER. The center is between campus and the Capitol,
 # the same spot the app falls back to when it doesn't know the user's location.
 SEARCH_CENTER = (43.0740, -89.3965)   # (latitude, longitude)
-SEARCH_RADIUS_MILES = 5.0
+SEARCH_RADIUS_MILES = 3.0
 MAX_PLACES_SEARCHES = 40              # most Google searches per run (every search is billed)
 
 # Be polite to bar websites
@@ -41,9 +41,16 @@ MAX_PAGE_CHARS = 12_000              # trim long pages before sending to the LLM
 MAX_MEDIA_PER_PAGE = 3               # deal-looking images/PDFs read per page
 MAX_MEDIA_PER_BAR = 6                # ...and per bar
 MAX_MEDIA_BYTES = 8_000_000          # skip files bigger than 8 MB
-OCR_VERSION = "1"                    # bump if you change the image-transcription prompt
+OCR_VERSION = "1"
+
+# When a bar's own pages give no deals, let Gemini find the right pages:
+GEMINI_PICKS_LINKS = True            # 1) Gemini looks at every link on the homepage and picks the deal pages
+GEMINI_WEB_SEARCH = True             # 2) still nothing? Gemini searches Google for the bar's specials pages
+MAX_PICKED_LINKS = 5                 # pages Gemini may pick from the homepage
+MAX_SEARCH_RESULTS = 4               # pages read from the Google search
+SEARCH_VERSION = "1"                 # bump if you change the link-picking or search prompts                    # bump if you change the image-transcription prompt
 LLM_TIMEOUT_SECONDS = 180            # newer models can take a while to answer
 LLM_SECONDS_BETWEEN_CALLS = 4.0      # space out Gemini calls to stay under free-tier limits
 
 # Bump this when you change the LLM prompt, so cached answers are redone.
-PROMPT_VERSION = "5"   # 5 = deals + events + opening hours, filtered to this bar's address
+PROMPT_VERSION = "5"   # 5 = deals + events, filtered to this bar's address

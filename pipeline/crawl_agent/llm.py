@@ -8,6 +8,7 @@ extract() method.
 """
 import base64
 import json
+import re
 import time
 from datetime import date
 from typing import Protocol
@@ -46,15 +47,7 @@ game-day watch parties, line dancing, bingo, open mic, comedy.
 
 If something is both (e.g. "Trivia Tuesday with $3 pints"), list the event AND the deal.
 
-HOURS: the bar's regular opening hours, if the page lists them.
-- One entry per weekday (expand "Mon-Thu 4pm-2am" into Monday, Tuesday, Wednesday, Thursday).
-- open / close are 24-hour "HH:MM". A bar closing after midnight closes at e.g. "02:00".
-- If a day says "Closed", set closed to true and open/close to null.
-- Only the bar's opening hours: NOT happy hour, kitchen-only hours, or holiday/special-event hours.
-- "evidence" is the exact text from the page that shows that day's hours.
-- If the page doesn't list opening hours, return "hours": [].
-
-If the page has none of these, return {{"deals": [], "events": [], "hours": []}}.
+If the page has neither, return {{"deals": [], "events": []}}.
 
 Page text:
 \"\"\"
@@ -66,6 +59,28 @@ OCR_PROMPT = """This image or PDF comes from the website of a bar called {bar_na
 Copy out ALL the text in it exactly as written, line by line: names, prices, days, times,
 small print. Do not describe pictures, fix spelling, summarize, or add anything that is
 not written. If there is no readable text, answer with nothing."""
+
+LINK_PROMPT = """These are the links on the website of a bar called {bar_name}.
+Pick the links most likely to lead to a page listing the bar's drink or food specials,
+happy hours, or events (trivia, karaoke, live music, weekly lineup, calendar).
+Choose at most {max_links}, best first. Only choose from the list. If none fit, choose none.
+
+Links (text | url):
+{links}"""
+
+LINK_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {"urls": {"type": "ARRAY", "items": {"type": "STRING"}}},
+    "required": ["urls"],
+}
+
+SEARCH_PROMPT = """Use Google Search to find web pages that list the current drink specials, happy hour
+deals, or weekly events (trivia, karaoke, live music) of the bar "{bar_name}" at {address}.
+Prefer pages on the bar's own website (for example a specials, happy hour, or events page),
+then local guides or event listings. Skip Facebook, Instagram, TikTok, X, Yelp and TripAdvisor.
+Answer with the full URL of each page, one per line, and nothing else."""
+
+_URL_IN_TEXT = re.compile(r"https?://[^\s<>()\"']+")
 
 _TIME = {"type": "STRING", "nullable": True, "description": "24-hour time like '17:00', or null"}
 _DAYS = {"type": "ARRAY", "items": {"type": "STRING"},
@@ -121,24 +136,8 @@ EXTRACTION_SCHEMA = {
                                      "price", "evidence"],
             },
         },
-        "hours": {
-            "type": "ARRAY",
-            "description": "Opening hours, one entry per weekday. Empty if the page doesn't list them.",
-            "items": {
-                "type": "OBJECT",
-                "properties": {
-                    "day": {"type": "STRING", "description": "Full weekday name, e.g. 'Monday'"},
-                    "open": _TIME,
-                    "close": _TIME,
-                    "closed": {"type": "BOOLEAN", "description": "true if the bar is closed that day"},
-                    "evidence": {"type": "STRING", "description": "Exact text copied from the page"},
-                },
-                "required": ["day", "open", "close", "closed", "evidence"],
-                "propertyOrdering": ["day", "open", "close", "closed", "evidence"],
-            },
-        },
     },
-    "required": ["deals", "events", "hours"],
+    "required": ["deals", "events"],
 }
 
 
@@ -148,11 +147,19 @@ class Extractor(Protocol):
     model_name: str
 
     def extract(self, bar_name: str, url: str, page_text: str, address: str = "") -> dict:
-        """Returns {"deals": [...], "events": [...], "hours": [...]}."""
+        """Returns {"deals": [...], "events": [...]}."""
         ...
 
     def transcribe(self, bar_name: str, data: bytes, mime: str) -> str:
         """Returns the text written in an image or PDF (specials flyers, menus)."""
+        ...
+
+    def pick_links(self, bar_name: str, links: list[tuple[str, str]]) -> list[str]:
+        """Returns the links (from `links`) most likely to show specials or events."""
+        ...
+
+    def search_pages(self, bar_name: str, address: str) -> list[str]:
+        """Returns URLs of web pages (found with Google Search) that may list the bar's specials."""
         ...
 
 
@@ -189,6 +196,31 @@ class GeminiExtractor:
             "generationConfig": {"temperature": 0},
         }))
 
+    def pick_links(self, bar_name: str, links: list[tuple[str, str]]) -> list[str]:
+        """Gemini chooses which of the homepage's links lead to specials/events pages."""
+        listing = "\n".join(f"{text or '(no text)'} | {url}" for text, url in links)
+        data = self._generate({
+            "contents": [{"parts": [{"text": LINK_PROMPT.format(
+                bar_name=bar_name, max_links=config.MAX_PICKED_LINKS, links=listing)}]}],
+            "generationConfig": {"temperature": 0, "responseMimeType": "application/json",
+                                 "responseSchema": LINK_SCHEMA},
+        })
+        try:
+            picked = json.loads(response_text(data)).get("urls") or []
+        except (json.JSONDecodeError, AttributeError):
+            return []
+        offered = {url for _, url in links}
+        return [u for u in picked if u in offered][: config.MAX_PICKED_LINKS]   # never a made-up link
+
+    def search_pages(self, bar_name: str, address: str) -> list[str]:
+        """Gemini runs a Google search for the bar's specials pages and returns the pages it found."""
+        data = self._generate({
+            "contents": [{"parts": [{"text": SEARCH_PROMPT.format(bar_name=bar_name, address=address or "unknown")}]}],
+            "tools": [{"google_search": {}}],
+            "generationConfig": {"temperature": 0},
+        })
+        return search_result_urls(data)
+
     def _generate(self, body: dict) -> dict:
         """POSTs to Gemini with spacing between calls and retries; returns the response JSON."""
         headers = {"x-goog-api-key": self.api_key, "Content-Type": "application/json"}
@@ -219,6 +251,24 @@ class GeminiExtractor:
         )
 
 
+def search_result_urls(data: dict) -> list[str]:
+    """URLs from a Google-Search answer: the search results Gemini used, then any URLs it wrote."""
+    urls: list[str] = []
+    try:
+        chunks = data["candidates"][0].get("groundingMetadata", {}).get("groundingChunks", [])
+    except (KeyError, IndexError, AttributeError, TypeError):
+        chunks = []
+    for chunk in chunks:
+        uri = (chunk.get("web") or {}).get("uri") if isinstance(chunk, dict) else None
+        if uri and uri not in urls:
+            urls.append(uri)
+    for url in _URL_IN_TEXT.findall(response_text(data)):
+        url = url.rstrip(".,;")
+        if url not in urls:
+            urls.append(url)
+    return urls
+
+
 def response_text(data: dict) -> str:
     """All the text parts of a Gemini answer joined together ('' if blocked/empty)."""
     try:
@@ -229,8 +279,8 @@ def response_text(data: dict) -> str:
 
 
 def parse_gemini_response(data: dict) -> dict:
-    """Pulls {"deals": [...], "events": [...], "hours": [...]} out of a Gemini response."""
-    empty = {"deals": [], "events": [], "hours": []}
+    """Pulls {"deals": [...], "events": [...]} out of a Gemini response."""
+    empty = {"deals": [], "events": []}
     try:
         text = data["candidates"][0]["content"]["parts"][0]["text"]
         parsed = json.loads(text)
@@ -240,5 +290,5 @@ def parse_gemini_response(data: dict) -> dict:
         return empty
     return {
         key: [item for item in parsed.get(key) or [] if isinstance(item, dict)]
-        for key in ("deals", "events", "hours")
+        for key in ("deals", "events")
     }

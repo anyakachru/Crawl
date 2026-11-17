@@ -82,6 +82,7 @@ dependencies {
 
     implementation(libs.maps.compose)
     implementation(libs.places)
+    implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation(libs.kotlinx.coroutines.play.services)
 
     // Loads bar photos from a URL

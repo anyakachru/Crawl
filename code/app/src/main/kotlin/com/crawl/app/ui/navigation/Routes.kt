@@ -13,12 +13,14 @@ object Routes {
     const val SAVED_CRAWLS = "saved_crawls"
 
     const val LOGIN = "login"
+    const val PAST_CRAWL = "past_crawl"
 
     const val ARG_BAR_ID = "barId"
     const val ARG_CRAWL_ID = "crawlId"
 
     fun barDetails(barId: String) = "$BAR_DETAILS/$barId"
     fun crawlSummary(crawlId: String) = "$CRAWL_SUMMARY/$crawlId"
+    fun pastCrawl(crawlId: String) = "$PAST_CRAWL/$crawlId"
     fun crawlPlanner(crawlId: String? = null) =
         if (crawlId == null) CRAWL_PLANNER else "$CRAWL_PLANNER?$ARG_CRAWL_ID=$crawlId"
 }

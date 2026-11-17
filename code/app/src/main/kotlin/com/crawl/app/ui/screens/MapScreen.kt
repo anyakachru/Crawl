@@ -1,7 +1,6 @@
 package com.crawl.app.ui.screens
 
 import android.Manifest
-import android.content.pm.PackageManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -30,6 +29,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Remove
@@ -69,9 +70,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import com.crawl.app.data.Bar
+import com.crawl.app.data.distanceMeters
+import com.crawl.app.data.hasLocationPermission
+import com.crawl.app.data.rememberCurrentLocation
+import com.crawl.app.ui.state.CompletedCrawl
+import com.crawl.app.ui.state.CrawlProgress
 import com.crawl.app.data.MockData
 import com.crawl.app.data.WalkingRoute
 import com.crawl.app.data.WalkingRouteClient
@@ -107,6 +114,10 @@ import kotlinx.coroutines.launch
  * stops...) are hidden. Only streets, water, and our bars are shown. The map's
  * colors follow the app's light/dark toggle.
  *
+ * Adding bars only plans a crawl. "Start crawl" (here or on the Crawl
+ * Planner) checks GPS: if you're at the first bar the crawl starts, otherwise
+ * the map shows walking directions to it and starts the crawl when you arrive.
+ *
  * "My Crawl" mode (shown once the crawl has stops) hides every other bar,
  * numbers the stops in order, draws the real walking path between them
  * (Google Routes API, see WalkingRoutes.kt), and shows your location.
@@ -121,6 +132,12 @@ import kotlinx.coroutines.launch
  */
 
 private val MADISON_CENTER = LatLng(43.0745, -89.3940)
+
+/** How close (meters) you need to be to the first bar for the crawl to start. */
+private const val ARRIVAL_RADIUS_METERS = 50.0
+
+/** Directions to the first bar are only re-fetched after you move this far (Routes is billed per call). */
+private const val DIRECTIONS_REFRESH_METERS = 100.0
 
 /** Pin outline color in dark mode (light mode uses white). */
 private val PIN_OUTLINE_DARK = Color(0xFF4A4A4A)
@@ -177,18 +194,58 @@ fun MapScreen(
     favoriteBarIds: Set<String> = emptySet(),
     onToggleFavorite: (barId: String) -> Unit = {},
     isDarkTheme: Boolean = true,
+    crawlStatus: CrawlProgress = CrawlProgress.Planning,
+    onStartCrawl: () -> Unit = {},
+    onConfirmStart: () -> Unit = {},
+    onNextStop: () -> Unit = {},
+    onEndCrawl: () -> Unit = {},
+    onBackToHome: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var selectedBarId by rememberSaveable { mutableStateOf<String?>(null) }
     var myCrawlMode by rememberSaveable { mutableStateOf(false) }
-    val showingCrawl = myCrawlMode && crawlBars.isNotEmpty()
+    val crawlStarted = (crawlStatus == CrawlProgress.HeadingToFirstStop || crawlStatus is CrawlProgress.Active) &&
+        crawlBars.isNotEmpty()
+    // A started crawl (from here or the Planner) always shows the crawl view.
+    val showingCrawl = (myCrawlMode || crawlStarted) && crawlBars.isNotEmpty()
+    val headingToFirstStop = crawlStatus == CrawlProgress.HeadingToFirstStop && crawlBars.isNotEmpty()
+    val activeStop = (crawlStatus as? CrawlProgress.Active)?.currentStop
 
-    // Location is requested once at app launch (CrawlApp.kt); here we only check it.
-    val locationGranted =
-        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
+    // Location is requested once at app launch (CrawlApp.kt). If it was denied,
+    // "Start crawl" offers to ask again.
+    var locationGranted by remember { mutableStateOf(hasLocationPermission(context)) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { answers -> locationGranted = answers.values.any { it } || hasLocationPermission(context) }
+
+    // --- Live GPS, only while a crawl is started ---
+    val myLocation = rememberCurrentLocation(enabled = crawlStarted && locationGranted)
+    val firstBar = crawlBars.firstOrNull()
+
+    // Start the crawl once you're at the first bar.
+    LaunchedEffect(headingToFirstStop, myLocation, firstBar?.id) {
+        val here = myLocation ?: return@LaunchedEffect
+        val bar = firstBar ?: return@LaunchedEffect
+        if (headingToFirstStop &&
+            distanceMeters(here.latitude, here.longitude, bar.latitude, bar.longitude) <= ARRIVAL_RADIUS_METERS
+        ) {
+            onConfirmStart()
+        }
+    }
+
+    // Walking directions from you to the first bar (re-fetched only after you move ~100 m).
+    var directionsFrom by remember { mutableStateOf<LatLng?>(null) }
+    LaunchedEffect(headingToFirstStop, myLocation) {
+        val here = myLocation
+        if (!headingToFirstStop || here == null) return@LaunchedEffect
+        val last = directionsFrom
+        if (last == null ||
+            distanceMeters(last.latitude, last.longitude, here.latitude, here.longitude) > DIRECTIONS_REFRESH_METERS
+        ) {
+            directionsFrom = here
+        }
+    }
+    LaunchedEffect(headingToFirstStop) { if (!headingToFirstStop) directionsFrom = null }
 
     // --- Walking route through the crawl stops ---
     val routeClient = remember { WalkingRouteClient(context, BuildConfig.MAPS_API_KEY) }
@@ -204,6 +261,19 @@ fun MapScreen(
         }
     }
 
+    val directionsState by produceState<RouteState>(RouteState.Idle, headingToFirstStop, directionsFrom, firstBar?.id, showGoogleMap) {
+        val from = directionsFrom
+        val bar = firstBar
+        value = when {
+            !headingToFirstStop || !showGoogleMap || from == null || bar == null -> RouteState.Idle
+            else -> {
+                value = RouteState.Loading
+                routeClient.walkingRoute(listOf(from, LatLng(bar.latitude, bar.longitude)))
+                    ?.let { RouteState.Ready(it) } ?: RouteState.Failed
+            }
+        }
+    }
+
     val visibleBars = if (showingCrawl) crawlBars else bars
     val selectedBar = visibleBars.find { it.id == selectedBarId }
     val stopNumbers: Map<String, Int> =
@@ -215,7 +285,10 @@ fun MapScreen(
                 bars = visibleBars,
                 selectedBarId = selectedBarId,
                 stopNumbers = stopNumbers,
-                routePath = (routeState as? RouteState.Ready)?.route?.path.orEmpty(),
+                // Heading to bar 1: directions from you. Otherwise: the route between stops.
+                routePath = ((if (headingToFirstStop) directionsState else routeState) as? RouteState.Ready)
+                    ?.route?.path.orEmpty(),
+                currentStopBarId = activeStop?.let { crawlBars.getOrNull(it)?.id },
                 showMyLocation = locationGranted,
                 isDarkTheme = isDarkTheme,
                 onPinClick = { barId -> selectedBarId = barId },
@@ -226,6 +299,7 @@ fun MapScreen(
                 bars = visibleBars,
                 selectedBarId = selectedBarId,
                 stopNumbers = stopNumbers,
+                currentStopBarId = activeStop?.let { crawlBars.getOrNull(it)?.id },
                 isDarkTheme = isDarkTheme,
                 onPinClick = { barId -> selectedBarId = barId },
                 onMapClick = { selectedBarId = null },
@@ -238,18 +312,47 @@ fun MapScreen(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (showingCrawl) {
-                CrawlHeader(
-                    stopCount = crawlBars.size,
+            val completed = crawlStatus as? CrawlProgress.Completed
+            if (completed != null) {
+                CrawlCompleteCard(crawl = completed.crawl, onBackToHome = onBackToHome)
+            } else if (showingCrawl) {
+                CrawlPanel(
+                    crawlBars = crawlBars,
+                    status = crawlStatus,
                     routeState = routeState,
+                    directionsState = directionsState,
                     isPreviewMap = !showGoogleMap,
+                    locationGranted = locationGranted,
+                    hasLocationFix = myLocation != null,
                     onEdit = onOpenPlanner,
+                    onStart = {
+                        if (!locationGranted) {
+                            permissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                                ),
+                            )
+                        }
+                        onStartCrawl()
+                    },
+                    onAskForLocation = {
+                        permissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION,
+                            ),
+                        )
+                    },
+                    onNextStop = onNextStop,
+                    onEndCrawl = onEndCrawl,
                 )
             } else {
                 MapHeader(barCount = bars.size, isPreviewMap = !showGoogleMap)
             }
 
-            if (crawlBars.isNotEmpty()) {
+            // Preview toggle; hidden once a crawl is started ("End crawl" is the way out).
+            if (crawlBars.isNotEmpty() && !crawlStarted) {
                 Spacer(Modifier.height(8.dp))
                 FilterChip(
                     selected = showingCrawl,
@@ -257,7 +360,7 @@ fun MapScreen(
                         myCrawlMode = !myCrawlMode
                         selectedBarId = null
                     },
-                    label = { Text(if (showingCrawl) "Show all bars" else "Track my crawl (${crawlBars.size})") },
+                    label = { Text(if (showingCrawl) "Show all bars" else "View my crawl (${crawlBars.size})") },
                     leadingIcon = {
                         Icon(
                             Icons.AutoMirrored.Filled.DirectionsWalk,
@@ -325,6 +428,7 @@ private fun GoogleBarMap(
     selectedBarId: String?,
     stopNumbers: Map<String, Int>,
     routePath: List<LatLng>,
+    currentStopBarId: String?,
     showMyLocation: Boolean,
     isDarkTheme: Boolean,
     onPinClick: (barId: String) -> Unit,
@@ -336,8 +440,8 @@ private fun GoogleBarMap(
     val crawlMode = stopNumbers.isNotEmpty()
     val showLabels = crawlMode || cameraPositionState.position.zoom >= LABEL_MIN_ZOOM
 
-    // Zoom to fit the crawl when My Crawl mode turns on (or its stops change).
-    LaunchedEffect(crawlMode, bars) {
+    // Zoom to fit the crawl when My Crawl mode turns on, its stops change, or new directions load.
+    LaunchedEffect(crawlMode, bars, routePath) {
         if (!crawlMode || bars.isEmpty()) return@LaunchedEffect
         val builder = LatLngBounds.builder()
         bars.forEach { builder.include(LatLng(it.latitude, it.longitude)) }
@@ -380,7 +484,8 @@ private fun GoogleBarMap(
             bars.forEach { bar ->
                 key(bar.id) {
                     val position = LatLng(bar.latitude, bar.longitude)
-                    val isSelected = bar.id == selectedBarId
+                    // The bar you're at during a running crawl is drawn bigger, like a selected pin.
+                    val isSelected = bar.id == selectedBarId || bar.id == currentStopBarId
                     val stopNumber = stopNumbers[bar.id]
                     MarkerComposable(
                         bar.id, isSelected, bar.crowdLevel, stopNumber ?: 0, showLabels, isDarkTheme,
@@ -511,6 +616,7 @@ private fun StandInMap(
     bars: List<Bar>,
     selectedBarId: String?,
     stopNumbers: Map<String, Int>,
+    currentStopBarId: String?,
     isDarkTheme: Boolean,
     onPinClick: (barId: String) -> Unit,
     onMapClick: () -> Unit,
@@ -594,7 +700,7 @@ private fun StandInMap(
                         name = bar.name,
                         dotColor = if (stopNumber != null) MaterialTheme.colorScheme.primary else crowdColor(bar.crowdLevel),
                         stopNumber = stopNumber,
-                        isSelected = bar.id == selectedBarId,
+                        isSelected = bar.id == selectedBarId || bar.id == currentStopBarId,
                         showLabel = bar.id == selectedBarId,
                         isDarkTheme = isDarkTheme,
                     )
@@ -640,50 +746,175 @@ private fun MapHeader(barCount: Int, isPreviewMap: Boolean, modifier: Modifier =
     }
 }
 
-/** Header shown in My Crawl mode: stop count plus the walking time/distance. */
+/**
+ * The panel at the top of the map in My Crawl mode. What it shows depends on the crawl:
+ *  - Planning: stops + walk time, with "Start crawl"
+ *  - Heading to the first bar: walking directions from you, with "Cancel"
+ *  - Running: "Stop 2 of 4", the next bar, with "Next stop" / "End crawl"
+ */
 @Composable
-private fun CrawlHeader(
-    stopCount: Int,
+private fun CrawlPanel(
+    crawlBars: List<Bar>,
+    status: CrawlProgress,
     routeState: RouteState,
+    directionsState: RouteState,
     isPreviewMap: Boolean,
+    locationGranted: Boolean,
+    hasLocationFix: Boolean,
     onEdit: () -> Unit,
+    onStart: () -> Unit,
+    onAskForLocation: () -> Unit,
+    onNextStop: () -> Unit,
+    onEndCrawl: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val detail = when {
-        isPreviewMap -> "Walking route needs an API key"
-        stopCount < 2 -> "Add another stop to see the walking route"
-        routeState is RouteState.Loading -> "Finding walking route…"
-        routeState is RouteState.Failed -> "Couldn't load walking route"
-        routeState is RouteState.Ready ->
-            "${routeState.route.totalMinutes} min walk · ${formatDistance(routeState.route.totalMeters)}"
-        else -> ""
+    val stopCount = crawlBars.size
+
+    val title: String
+    val detail: String
+    when (status) {
+        CrawlProgress.Planning -> {
+            title = "My Crawl · $stopCount ${if (stopCount == 1) "stop" else "stops"}"
+            detail = when {
+                isPreviewMap -> "Walking route needs an API key"
+                stopCount < 2 -> "Add another stop to see the walking route"
+                routeState is RouteState.Loading -> "Finding walking route…"
+                routeState is RouteState.Failed -> "Couldn't load walking route"
+                routeState is RouteState.Ready ->
+                    "${routeState.route.totalMinutes} min walk · ${formatDistance(routeState.route.totalMeters)}"
+                else -> ""
+            }
+        }
+        CrawlProgress.HeadingToFirstStop -> {
+            title = "Walk to ${crawlBars.first().name}"
+            detail = when {
+                !locationGranted -> "Turn on location to start your crawl"
+                !hasLocationFix -> "Finding your location…"
+                isPreviewMap -> "Directions need an API key · starts when you arrive"
+                directionsState is RouteState.Ready ->
+                    "${directionsState.route.totalMinutes} min · " +
+                        "${formatDistance(directionsState.route.totalMeters)} · starts when you arrive"
+                directionsState is RouteState.Failed -> "Couldn't load directions · starts when you arrive"
+                else -> "Finding directions…"
+            }
+        }
+        is CrawlProgress.Active -> {
+            val stop = status.currentStop
+            title = "Crawl in progress · Stop ${stop + 1} of $stopCount"
+            val next = crawlBars.getOrNull(stop + 1)
+            val minutes = (routeState as? RouteState.Ready)?.route?.legMinutes?.getOrNull(stop)
+            detail = when {
+                next == null -> "At ${crawlBars.getOrNull(stop)?.name.orEmpty()} · last stop"
+                minutes != null -> "Next: ${next.name} · $minutes min walk"
+                else -> "Next: ${next.name}"
+            }
+        }
+        is CrawlProgress.Completed -> { // shown by CrawlCompleteCard instead
+            title = ""
+            detail = ""
+        }
     }
 
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f),
         shadowElevation = 4.dp,
     ) {
-        Row(
-            modifier = Modifier.padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier.padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 6.dp),
         ) {
-            Column {
-                Text(
-                    text = "My Crawl · $stopCount ${if (stopCount == 1) "stop" else "stops"}",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (detail.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f, fill = false)) {
                     Text(
-                        text = detail,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    if (detail.isNotEmpty()) {
+                        Text(
+                            text = detail,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (status == CrawlProgress.Planning) {
+                    TextButton(onClick = onEdit) { Text("Edit") }
                 }
             }
-            TextButton(onClick = onEdit) { Text("Edit") }
+
+            Row(
+                modifier = Modifier.padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                when (status) {
+                    CrawlProgress.Planning -> {
+                        Button(onClick = onStart) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Start crawl")
+                        }
+                    }
+                    CrawlProgress.HeadingToFirstStop -> {
+                        if (!locationGranted) {
+                            Button(onClick = onAskForLocation) { Text("Turn on location") }
+                        }
+                        OutlinedButton(onClick = onEndCrawl) { Text("Cancel") }
+                    }
+                    is CrawlProgress.Active -> {
+                        val isLast = status.currentStop >= stopCount - 1
+                        Button(onClick = onNextStop) {
+                            Icon(
+                                if (isLast) Icons.Filled.Flag else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (isLast) "Finish crawl" else "Next stop")
+                        }
+                        OutlinedButton(onClick = onEndCrawl) { Text("End crawl") }
+                    }
+                    is CrawlProgress.Completed -> Unit
+                }
+            }
+        }
+    }
+}
+
+/** Shown after "Finish crawl": the crawl is saved to Crawl History, with a way back Home. */
+@Composable
+private fun CrawlCompleteCard(
+    crawl: CompletedCrawl,
+    onBackToHome: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.97f),
+        shadowElevation = 4.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "Crawl complete! 🎉",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            val count = crawl.barNames.size
+            Text(
+                text = "$count ${if (count == 1) "bar" else "bars"} · saved to Crawl History in Profile",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = onBackToHome) { Text("Back to Home") }
         }
     }
 }

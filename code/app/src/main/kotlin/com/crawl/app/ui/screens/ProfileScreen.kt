@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.text.style.TextOverflow
+import com.crawl.app.ui.components.BarThumbnail
+import com.crawl.app.ui.components.CrawlPhotoCard
+import com.crawl.app.ui.state.CompletedCrawl
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
@@ -40,6 +44,9 @@ fun ProfileScreen(
     onCameraClick: () -> Unit = {},
     onLoginClick: () -> Unit = {},
     favoriteBars: List<Bar> = emptyList(),
+    crawlHistory: List<CompletedCrawl> = emptyList(),
+    onCrawlHistoryClick: (crawlId: String) -> Unit = {},
+    loadPhotoUrl: suspend (barId: String) -> String? = { null },
     isDarkTheme: Boolean = true,
     onDarkThemeChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -153,12 +160,42 @@ fun ProfileScreen(
                         items(savedCrawls) { crawl ->
                             HorizontalSavedCrawlCard(
                                 crawl = crawl,
+                                loadPhotoUrl = loadPhotoUrl,
                                 onClick = { onSavedCrawlClick(crawl.id) }
                             )
                         }
                     }
                 }
             }
+        }
+
+        // Crawls the user finished on the Map, newest first
+        item {
+            Column {
+                SectionTitle("Crawl History")
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (crawlHistory.isEmpty()) {
+                    Text(
+                        text = "No finished crawls yet. Start one from the Map or Crawl tab.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+        }
+
+        // Tap a finished crawl to see its bars (with photos)
+        items(crawlHistory, key = { it.id }) { crawl ->
+            CrawlPhotoCard(
+                title = crawl.barNames.joinToString(" → "),
+                details = crawlDetails(crawl),
+                firstBarId = crawl.barIds.firstOrNull(),
+                firstBarName = crawl.barNames.firstOrNull().orEmpty(),
+                loadPhotoUrl = loadPhotoUrl,
+                onClick = { onCrawlHistoryClick(crawl.id) }
+            )
         }
 
 
@@ -260,6 +297,7 @@ private fun SectionTitle(title: String) {
 @Composable
 private fun HorizontalSavedCrawlCard(
     crawl: Crawl,
+    loadPhotoUrl: suspend (barId: String) -> String?,
     onClick: () -> Unit
 ) {
     val totalMinutes = crawl.totalMinutes
@@ -285,20 +323,14 @@ private fun HorizontalSavedCrawlCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    modifier = Modifier.size(36.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "C",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    }
-                }
+                // Photo of the crawl's first bar
+                val firstStop = crawl.stops.minByOrNull { it.order }
+                BarThumbnail(
+                    barId = firstStop?.barId.orEmpty(),
+                    barName = crawl.name,
+                    loadPhotoUrl = { id -> if (id.isEmpty()) null else loadPhotoUrl(id) },
+                    size = 36.dp,
+                )
 
                 Spacer(modifier = Modifier.width(10.dp))
 
@@ -404,4 +436,10 @@ fun ProfileScreenPreview() {
     ) {
         ProfileScreen()
     }
+}
+
+/** "3 bars  •  Finished Mon, Nov 16" */
+private fun crawlDetails(crawl: CompletedCrawl): String {
+    val count = crawl.barNames.size
+    return "$count ${if (count == 1) "bar" else "bars"}  •  Finished ${crawl.finishedOn}"
 }

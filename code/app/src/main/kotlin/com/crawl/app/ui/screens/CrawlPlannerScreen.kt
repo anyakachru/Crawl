@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -39,6 +40,8 @@ fun CrawlPlannerScreen(
     onMoveStop: (Int, Int) -> Unit = { _, _ -> },
     onSaveCrawl: (name: String, crawlId: String?) -> Unit = { _, _ -> },
     onViewSummaryClicked: () -> Unit = {},
+    isCrawlStarted: Boolean = false,
+    onStartCrawl: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val itineraryBars = remember(crawlBarIds, bars) {
@@ -279,6 +282,25 @@ fun CrawlPlannerScreen(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+
+            // Start the crawl (opens the Map, which checks if you're at the first bar)
+            if (itineraryBars.isNotEmpty()) {
+                Button(
+                    onClick = onStartCrawl,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                ) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (isCrawlStarted) "Crawl in progress · Open map" else "Start crawl",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
 
             // Action Buttons
             Row(

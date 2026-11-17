@@ -14,7 +14,7 @@ import json
 from crawl_agent import config
 from crawl_agent.agent import run_agent
 from crawl_agent.llm import GeminiExtractor
-from crawl_agent.places import find_madison_bars, load_bars_csv
+from crawl_agent.places import find_bars_near, load_bars_csv, merge_bar_lists
 from crawl_agent.scraper import PoliteFetcher
 from crawl_agent.storage import Storage
 
@@ -25,13 +25,18 @@ def main() -> None:
     parser.add_argument("--bars-only", action="store_true", help="list bars + websites and stop")
     parser.add_argument("--no-llm", action="store_true", help="fetch pages but don't call the LLM")
     parser.add_argument("--bars-file", help="CSV of bars (bar_id,name,address,website) instead of Google Places")
+    parser.add_argument("--add-nearby", action="store_true",
+                            help="with --bars-file: also add every bar Google Places finds near SEARCH_CENTER")
     parser.add_argument("--publish", action="store_true", help="also upload the deals to Firebase Firestore")
     args = parser.parse_args()
 
+
     if args.bars_file:
         bars = load_bars_csv(args.bars_file)
+        if args.add_nearby:
+            bars = merge_bar_lists(bars, find_bars_near(config.GOOGLE_PLACES_API_KEY))
     else:
-        bars = find_madison_bars(config.GOOGLE_PLACES_API_KEY)
+        bars = find_bars_near(config.GOOGLE_PLACES_API_KEY)
     if args.limit:
         bars = bars[: args.limit]
     print(f"Found {len(bars)} bars.\n")
@@ -54,9 +59,9 @@ def main() -> None:
     s = output["stats"]
     print(
         f"\nDone: {s['deals']} deals and {s.get('events', 0)} events from {s['bars_with_deals']}/{s['bars']} bars, "
-        f"hours for {s.get('bars_with_hours', 0)} bars, "
         f"{s['dropped']} dropped by validation, {s.get('media_read', 0)} images/PDFs read, "
-        f"{s['llm_calls']} LLM calls, {s['cache_hits']} cache hits."
+        f"{s['llm_calls']} LLM calls ({s.get('link_picks', 0)} link picks, {s.get('web_searches', 0)} web searches), "
+        f"{s['cache_hits']} cache hits."
     )
     print(f"Saved to {config.OUTPUT_PATH}")
 

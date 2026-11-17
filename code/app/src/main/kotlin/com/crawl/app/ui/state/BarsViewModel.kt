@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 
 /*
  * BarsViewModel  (AC-06, AC-07, AC-08, AC-09)
@@ -53,12 +54,16 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     private val _crawlBarIds = MutableStateFlow<List<String>>(emptyList())
     val crawlBarIds: StateFlow<List<String>> = _crawlBarIds.asStateFlow()
 
+    private var loadJob: Job? = null
+
     init {
-        loadBars()
+        refreshBars()
     }
 
-    private fun loadBars() {
-        viewModelScope.launch {
+    /** Loads the bar list. Runs at startup and again after the user allows location. */
+    fun refreshBars() {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             try {
                 val loaded = source.loadBars()
                 if (loaded.isNotEmpty()) _bars.value = loaded

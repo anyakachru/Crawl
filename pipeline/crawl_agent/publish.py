@@ -4,7 +4,7 @@ Step 6: publish deals and events to Firebase Firestore so the Android app can re
 Firestore layout (what the app reads):
   deals/{bar_id}__{slug}        one document per deal
   events/{bar_id}__{slug}       one document per event (trivia, live music, ...)
-  bar_status/{bar_id}           when each bar was last checked + its status + opening hours
+  bar_status/{bar_id}           when each bar was last checked + its status
 
 Rules for updating:
   - Bars scraped successfully ("ok" / "no_deals_found"): their deals and events are
@@ -66,11 +66,6 @@ def plan_publish(output: dict, existing: dict[str, dict[str, set[str]]]) -> dict
             "event_count": len(events),
             "checked_at": updated_at,
         }
-        hours = bar.get("hours") or []
-        if hours:  # only overwrite hours when this run found them (otherwise keep the old ones)
-            plan["bar_status"][bar_id]["hours"] = [
-                {k: h.get(k) for k in ("day", "open", "close", "closed")} for h in hours]
-            plan["bar_status"][bar_id]["hours_source"] = hours[0].get("source_url")
         if bar["status"] not in SUCCESS_STATUSES:
             continue  # failed this run: leave its existing deals/events alone
 
@@ -116,12 +111,7 @@ def publish_to_firestore(output: dict, key_path=config.FIREBASE_KEY_PATH) -> dic
         batch = db.batch()
         for op, collection, doc_id, data in writes[start:start + BATCH_LIMIT]:
             ref = db.collection(collection).document(doc_id)
-            if op == "delete":
-                batch.delete(ref)
-            elif collection == BAR_STATUS:
-                batch.set(ref, data, merge=True)  # keeps previously found hours if none were found now
-            else:
-                batch.set(ref, data)
+            batch.set(ref, data) if op == "set" else batch.delete(ref)
         batch.commit()
 
     return {

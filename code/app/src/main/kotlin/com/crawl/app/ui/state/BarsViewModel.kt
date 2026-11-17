@@ -120,8 +120,11 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun saveCrawl(name: String, barIds: List<String> = _crawlBarIds.value): Crawl {
-        val crawlId = "crawl_${System.currentTimeMillis()}"
+    fun saveCrawl(
+        name: String,
+        existingCrawlId: String? = null,
+        barIds: List<String> = _crawlBarIds.value
+    ): Crawl {
         val dateFormat = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
         val dateStr = dateFormat.format(Date())
         val stops = barIds.mapIndexed { index, id ->
@@ -133,16 +136,41 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
                 estimatedCost = 15,
             )
         }
-        val newCrawl = Crawl(
-            id = crawlId,
-            name = name.ifBlank { "My Bar Crawl" },
-            createdByUserId = MockData.currentUser.id,
-            date = dateStr,
-            stops = stops,
-            status = CrawlStatus.PLANNED,
-        )
-        _savedCrawls.update { list -> listOf(newCrawl) + list }
-        return newCrawl
+
+        val existingInUserList = _savedCrawls.value.find { it.id == existingCrawlId }
+        val existingInMockList = if (existingInUserList == null && existingCrawlId != null) {
+            MockData.savedCrawls().find { it.id == existingCrawlId }
+        } else null
+
+        if (existingInUserList != null) {
+            val updatedCrawl = existingInUserList.copy(
+                name = name.ifBlank { existingInUserList.name },
+                stops = stops,
+            )
+            _savedCrawls.update { list ->
+                list.map { if (it.id == existingCrawlId) updatedCrawl else it }
+            }
+            return updatedCrawl
+        } else if (existingInMockList != null) {
+            val updatedCrawl = existingInMockList.copy(
+                name = name.ifBlank { existingInMockList.name },
+                stops = stops,
+            )
+            _savedCrawls.update { list -> listOf(updatedCrawl) + list.filter { it.id != existingCrawlId } }
+            return updatedCrawl
+        } else {
+            val crawlId = "crawl_${System.currentTimeMillis()}"
+            val newCrawl = Crawl(
+                id = crawlId,
+                name = name.ifBlank { "My Bar Crawl" },
+                createdByUserId = MockData.currentUser.id,
+                date = dateStr,
+                stops = stops,
+                status = CrawlStatus.PLANNED,
+            )
+            _savedCrawls.update { list -> listOf(newCrawl) + list }
+            return newCrawl
+        }
     }
 
     fun loadCrawl(crawlId: String) {

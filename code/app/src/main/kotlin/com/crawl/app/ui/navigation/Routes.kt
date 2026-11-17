@@ -10,6 +10,7 @@ object Routes {
     const val CRAWL_SUMMARY = "crawl_summary"
     const val CAMERA = "camera"
     const val NOTIFICATIONS = "notifications"
+    const val SAVED_CRAWLS = "saved_crawls"
 
     const val ARG_BAR_ID = "barId"
     const val ARG_CRAWL_ID = "crawlId"

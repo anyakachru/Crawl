@@ -3,6 +3,8 @@ package com.crawl.app.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
@@ -31,6 +33,7 @@ import com.crawl.app.ui.state.AuthViewModel
 fun ProfileScreen(
     savedCrawls: List<Crawl> = MockData.savedCrawls(),
     onSavedCrawlClick: (crawlId: String) -> Unit = {},
+    onSeeAllSavedCrawlsClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},
     onCameraClick: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -110,9 +113,23 @@ fun ProfileScreen(
 
         item {
             Column {
-                SectionTitle("Saved Crawls")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SectionTitle("Saved Crawls")
+                    TextButton(onClick = onSeeAllSavedCrawlsClick) {
+                        Text(
+                            text = "See all",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 if (savedCrawls.isEmpty()) {
                     Text(
@@ -121,15 +138,16 @@ fun ProfileScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    savedCrawls.forEachIndexed { index, crawl ->
-                        if (index > 0) {
-                            Spacer(modifier = Modifier.height(10.dp))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(end = 4.dp)
+                    ) {
+                        items(savedCrawls) { crawl ->
+                            HorizontalSavedCrawlCard(
+                                crawl = crawl,
+                                onClick = { onSavedCrawlClick(crawl.id) }
+                            )
                         }
-                        SavedCrawlCard(
-                            title = crawl.name,
-                            details = "${crawl.stops.size} bars  •  ${crawl.date}",
-                            onClick = { onSavedCrawlClick(crawl.id) }
-                        )
                     }
                 }
             }
@@ -224,71 +242,76 @@ private fun SectionTitle(title: String) {
 }
 
 @Composable
-private fun SavedCrawlCard(
-    title: String,
-    details: String,
+private fun HorizontalSavedCrawlCard(
+    crawl: Crawl,
     onClick: () -> Unit
 ) {
+    val totalMinutes = crawl.totalMinutes
+    val hours = totalMinutes / 60
+    val mins = totalMinutes % 60
+    val durationText = if (hours == 0) "$mins mins" else if (mins == 0) "$hours hrs" else "$hours hrs $mins mins"
+
     Card(
         modifier = Modifier
-            .fillMaxWidth()
+            .width(200.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
-        )
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(14.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
+            Row(
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(12.dp)
-                ) {}
+                    modifier = Modifier.size(36.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "C",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(10.dp))
 
                 Text(
-                    text = "C",
+                    text = crawl.name,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f)
                 )
             }
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = title,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp
-                )
+            Text(
+                text = "${crawl.stops.size} bars  •  Est. $durationText",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
 
-                Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
-                Text(
-                    text = details,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp
-                )
-            }
-
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = "Open crawl",
-                tint = MaterialTheme.colorScheme.secondary
+            Text(
+                text = crawl.date,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                fontSize = 11.sp
             )
         }
     }

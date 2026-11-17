@@ -26,16 +26,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crawl.app.data.Bar
+import com.crawl.app.data.Crawl
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CrawlPlannerScreen(
     bars: List<Bar> = emptyList(),
     crawlBarIds: List<String> = emptyList(),
+    activeCrawl: Crawl? = null,
     onAddBar: (String) -> Unit = {},
     onRemoveBar: (String) -> Unit = {},
     onMoveStop: (Int, Int) -> Unit = { _, _ -> },
-    onSaveCrawl: (name: String) -> Unit = {},
+    onSaveCrawl: (name: String, crawlId: String?) -> Unit = { _, _ -> },
     onViewSummaryClicked: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -47,7 +49,7 @@ fun CrawlPlannerScreen(
 
     var showAddBarDialog by remember { mutableStateOf(false) }
     var showSaveDialog by remember { mutableStateOf(false) }
-    var crawlNameInput by remember { mutableStateOf("My Bar Crawl") }
+    var crawlNameInput by remember(activeCrawl) { mutableStateOf(activeCrawl?.name ?: "My Bar Crawl") }
     var searchQuery by remember { mutableStateOf("") }
     val searchResults = remember(searchQuery, bars) {
         val q = searchQuery.trim().lowercase()
@@ -116,11 +118,11 @@ fun CrawlPlannerScreen(
     if (showSaveDialog) {
         AlertDialog(
             onDismissRequest = { showSaveDialog = false },
-            title = { Text("Save Bar Crawl") },
+            title = { Text(if (activeCrawl != null) "Update Bar Crawl" else "Save Bar Crawl") },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "Give your crawl itinerary a name to save it to your profile:",
+                        text = if (activeCrawl != null) "Update the name or stops for this saved crawl:" else "Give your crawl itinerary a name to save it to your profile:",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -137,13 +139,15 @@ fun CrawlPlannerScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val name = crawlNameInput.trim().ifBlank { "My Bar Crawl" }
-                        onSaveCrawl(name)
+                        val defaultName = activeCrawl?.name ?: "My Bar Crawl"
+                        val name = crawlNameInput.trim().ifBlank { defaultName }
+                        onSaveCrawl(name, activeCrawl?.id)
                         showSaveDialog = false
-                        Toast.makeText(context, "Crawl '$name' saved to profile!", Toast.LENGTH_SHORT).show()
+                        val actionText = if (activeCrawl != null) "updated!" else "saved to profile!"
+                        Toast.makeText(context, "Crawl '$name' $actionText", Toast.LENGTH_SHORT).show()
                     }
                 ) {
-                    Text("Save")
+                    Text(if (activeCrawl != null) "Update" else "Save")
                 }
             },
             dismissButton = {
@@ -179,7 +183,7 @@ fun CrawlPlannerScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Friday Night Crawl",
+                        text = activeCrawl?.name ?: "Bar Crawl Itinerary",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -288,7 +292,7 @@ fun CrawlPlannerScreen(
                         .weight(1f)
                         .height(50.dp),
                 ) {
-                    Text("Save Crawl", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (activeCrawl != null) "Update Crawl" else "Save Crawl", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
 
                 Button(

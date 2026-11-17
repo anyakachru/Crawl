@@ -110,6 +110,29 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
+        if (isSignUp) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(10.dp)) {
+                    Text(
+                        text = "Password Requirements:",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "• At least 8 characters\n• Uppercase & lowercase letters\n• A number (0-9) & special character (!@#$)",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
         if (errorMessage != null) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(

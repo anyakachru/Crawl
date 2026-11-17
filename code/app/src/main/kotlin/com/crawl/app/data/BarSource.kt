@@ -12,19 +12,21 @@ package com.crawl.app.data
  * which one is being used.
  */
 /* Generated with the assistance of Claude Code */ // used to help debug parts of this file
+// AI usage: I had AI help me build out some of these features (limiting how
+// many photos load) and help me debug what was already here.
 interface BarSource {
 
     /** Loads every bar the app should show. */
     suspend fun loadBars(): List<Bar>
 
-    /** Photo URLs for one bar's details page. Empty -> the UI shows placeholders. */
-    suspend fun loadPhotoUrls(barId: String): List<String>
+    /** Up to [max] photo URLs for one bar. Empty -> the UI shows placeholders. */
+    suspend fun loadPhotoUrls(barId: String, max: Int = 5): List<String>
 }
 
 class MockBarSource : BarSource {
 
     override suspend fun loadBars(): List<Bar> = MockData.bars
 
-    override suspend fun loadPhotoUrls(barId: String): List<String> =
-        MockData.getBar(barId)?.imageUrls.orEmpty()
+    override suspend fun loadPhotoUrls(barId: String, max: Int): List<String> =
+        MockData.getBar(barId)?.imageUrls.orEmpty().take(max)
 }

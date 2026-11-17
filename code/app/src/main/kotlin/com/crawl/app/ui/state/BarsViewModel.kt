@@ -37,6 +37,8 @@ import java.util.Locale
  //Generated with the assistance of gemeni */ // used to helped wiht connecting the mockdata to the
  // viewmodel, comments, and getting the shared state for bars across the whole app. Used to
  //debug and restucutre code once finshed to give polish look and easy readablity
+// AI usage: I had AI help me build out some of these features (loading map
+// preview photos) and help me debug what was already here.
 class BarsViewModel(application: Application) : AndroidViewModel(application) {
 
     val isUsingLiveData: Boolean = BuildConfig.MAPS_API_KEY.isNotBlank()

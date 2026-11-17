@@ -27,12 +27,20 @@ import com.crawl.app.ui.screens.SavedCrawlsScreen
 import com.crawl.app.ui.state.BarsViewModel
 import com.crawl.app.ui.state.DealsViewModel
 import androidx.compose.material3.Text
+import com.crawl.app.ui.screens.LoginScreen
+import com.crawl.app.ui.state.AuthViewModel
 
+// AI usage: I had AI help me build out some of these features (wiring the
+// map's preview card actions and Track my crawl into the screen) and help me
+// debug what was already here.
 @Composable
 fun CrawlNavHost(
     navController: NavHostController,
     barsViewModel: BarsViewModel,
-    modifier: Modifier = Modifier
+    isDarkTheme: Boolean = true,
+    onDarkThemeChange: (Boolean) -> Unit = {},
+    modifier: Modifier = Modifier,
+    authViewModel: AuthViewModel = viewModel(),
 ) {
     val openBar: (String) -> Unit = { id -> navController.navigate(Routes.barDetails(id)) }
 
@@ -41,13 +49,16 @@ fun CrawlNavHost(
     val crawlBarIds by barsViewModel.crawlBarIds.collectAsStateWithLifecycle()
     val savedCrawls by barsViewModel.savedCrawls.collectAsStateWithLifecycle()
 
+    val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
+    val startDestination = if (currentUser == null) Routes.LOGIN else Routes.HOME
+
     // Live deals from Firestore (published weekly by the LLM pipeline)
     val dealsViewModel: DealsViewModel = viewModel()
     val liveDeals by dealsViewModel.liveDeals.collectAsStateWithLifecycle()
 
     NavHost(
         navController = navController,
-        startDestination = Routes.HOME,
+        startDestination = startDestination,
         modifier = modifier,
     ) {
         composable(Routes.HOME) {
@@ -59,7 +70,7 @@ fun CrawlNavHost(
                 },
                 onBrowseClick = { navController.navigate(Routes.BROWSE) },
                 onStartCrawlClick = { navController.navigate(Routes.CRAWL_PLANNER) },
-                featuredBars = bars.filter { it.isFeatured },
+                onOpenCamera = { navController.navigate(Routes.CAMERA) },
             )
         }
 
@@ -77,6 +88,14 @@ fun CrawlNavHost(
                 bars = bars,
                 onBarClick = openBar,
                 showGoogleMap = barsViewModel.isUsingLiveData,
+                crawlBars = crawlBarIds.mapNotNull { id -> bars.find { it.id == id } },
+                onOpenPlanner = { navController.navigate(Routes.CRAWL_PLANNER) },
+                onAddToCrawl = barsViewModel::addToCrawl,
+                onRemoveFromCrawl = barsViewModel::removeFromCrawl,
+                loadPhotoUrl = barsViewModel::loadCoverPhotoUrl,
+                favoriteBarIds = favoriteBarIds,
+                onToggleFavorite = barsViewModel::toggleFavorite,
+                isDarkTheme = isDarkTheme,
             )
         }
 
@@ -128,6 +147,10 @@ fun CrawlNavHost(
                 },
                 onNotificationsClick = { navController.navigate(Routes.NOTIFICATIONS) },
                 onCameraClick = { navController.navigate(Routes.CAMERA) },
+                onLoginClick = { navController.navigate(Routes.LOGIN) },
+                favoriteBars = bars.filter { it.id in favoriteBarIds },
+                isDarkTheme = isDarkTheme,
+                onDarkThemeChange = onDarkThemeChange,
             )
         }
 
@@ -197,6 +220,25 @@ fun CrawlNavHost(
         composable(Routes.NOTIFICATIONS) {
             NotificationScreen(
                 onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Routes.LOGIN) {
+            LoginScreen(
+                onLoginSuccess = {
+                    if (!navController.popBackStack()) {
+                        navController.navigate(Routes.HOME) {
+                            popUpTo(Routes.LOGIN) { inclusive = true }
+                        }
+                    }
+                },
+                onContinueAsGuest = {
+                    if (!navController.popBackStack()) {
+                        navController.navigate(Routes.HOME) {
+                            popUpTo(Routes.LOGIN) { inclusive = true }
+                        }
+                    }
+                }
             )
         }
     }

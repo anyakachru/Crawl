@@ -62,6 +62,9 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     private val _savedCrawls = MutableStateFlow<List<Crawl>>(MockData.savedCrawls())
     val savedCrawls: StateFlow<List<Crawl>> = _savedCrawls.asStateFlow()
 
+     private var loadJob: Job? = null
+
+
     init {
         refreshBars()
     }
@@ -110,7 +113,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     fun removeFromCrawl(barId: String) {
         _crawlBarIds.update { stops -> stops - barId }
     }
-    private var loadJob: Job? = null
+   
     fun moveCrawlStop(fromIndex: Int, toIndex: Int) {
         _crawlBarIds.update { stops ->
             if (fromIndex in stops.indices && toIndex in stops.indices) {

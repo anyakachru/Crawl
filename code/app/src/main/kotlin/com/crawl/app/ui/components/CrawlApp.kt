@@ -1,18 +1,18 @@
 package com.crawl.app.ui.components
 
 import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
+import com.crawl.app.data.hasLocationPermission
 import com.crawl.app.ui.navigation.CrawlBottomBar
 import com.crawl.app.ui.navigation.CrawlNavHost
 import com.crawl.app.ui.state.BarsViewModel
@@ -30,7 +30,9 @@ fun CrawlApp(
     // reports stay in sync across Home, Map, Bar Details, and Profile.
     val barsViewModel: BarsViewModel = viewModel()
 
-    RequestLocationOnLaunch()
+    // Ask for location once, so the bar list shows bars near the user and the
+    // Map can show where you are. If they say no, the app shows downtown Madison bars.
+    AskForLocationPermission(onGranted = barsViewModel::refreshBars)
 
     Scaffold(
         bottomBar = { CrawlBottomBar(navController) },
@@ -45,23 +47,27 @@ fun CrawlApp(
     }
 }
 
-/**
- * Asks for location once when the app opens, so the Map can show where you
- * are (and "Track my crawl" works) without prompting again later.
- * If the user says no, the app still works; the map just has no blue dot.
+/*
+ * Asks the user for their location once, when the app opens.
+ *  - Already allowed -> nothing happens (the bar list already used it).
+ *  - User taps Allow -> onGranted() runs, so the bar list reloads nearby.
+ *    (MapScreen checks the permission itself for the blue dot / "Track my crawl".)
+ *  - User taps Don't allow -> nothing happens; the app shows downtown Madison bars.
  */
 @Composable
-private fun RequestLocationOnLaunch() {
+private fun AskForLocationPermission(onGranted: () -> Unit) {
     val context = LocalContext.current
+    val currentOnGranted = rememberUpdatedState(onGranted)
+
     val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { /* MapScreen checks the permission itself when it's shown */ }
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { answers ->
+        // "Approximate" or "Precise": either one is enough to find nearby bars
+        if (answers.values.any { it }) currentOnGranted.value()
+    }
 
     LaunchedEffect(Unit) {
-        val granted = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_COARSE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
+        if (!hasLocationPermission(context)) {
             launcher.launch(
                 arrayOf(
                     Manifest.permission.ACCESS_FINE_LOCATION,

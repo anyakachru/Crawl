@@ -63,11 +63,13 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     val savedCrawls: StateFlow<List<Crawl>> = _savedCrawls.asStateFlow()
 
     init {
-        loadBars()
+        refreshBars()
     }
 
-    private fun loadBars() {
-        viewModelScope.launch {
+    /** Loads the bar list. Runs at startup and again after the user allows location. */
+    fun refreshBars() {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             try {
                 val loaded = source.loadBars()
                 if (loaded.isNotEmpty()) _bars.value = loaded

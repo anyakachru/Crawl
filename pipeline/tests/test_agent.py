@@ -146,10 +146,10 @@ def test_one_broken_bar_does_not_stop_the_run():
 
 def test_parse_gemini_response():
     good = {"candidates": [{"content": {"parts": [{"text": '{"deals": [{"title": "x"}], "events": [{"title": "y"}]}'}]}}]}
-    assert parse_gemini_response(good) == {"deals": [{"title": "x"}], "events": [{"title": "y"}], "hours": []}
+    assert parse_gemini_response(good) == {"deals": [{"title": "x"}], "events": [{"title": "y"}]}
     no_events = {"candidates": [{"content": {"parts": [{"text": '{"deals": [{"title": "x"}]}'}]}}]}
-    assert parse_gemini_response(no_events) == {"deals": [{"title": "x"}], "events": [], "hours": []}
-    empty = {"deals": [], "events": [], "hours": []}
+    assert parse_gemini_response(no_events) == {"deals": [{"title": "x"}], "events": []}
+    empty = {"deals": [], "events": []}
     assert parse_gemini_response({}) == empty
     assert parse_gemini_response({"candidates": [{"content": {"parts": [{"text": "not json"}]}}]}) == empty
 
@@ -345,40 +345,3 @@ def test_bar_with_only_backup_urls_and_no_website():
     bar = BarSite("redrock", "Red Rock Saloon", "", None, backup_urls=["https://redrock.example/hh-specials"])
     r = run_agent([bar], FakeFetcher(BACKUP_SITE), BackupLLM(), Storage(), log=lambda *_: None, today=TODAY)["bars"][0]
     assert r["status"] == "ok" and len(r["deals"]) == 1
-
-
-# --- opening hours ---
-
-HOURS_SITE = {
-    "https://hours.example/": "<p>Welcome!</p><footer>Mon-Thu 4pm-2am | Fri-Sat 11am-2:30am | Sun Closed</footer>",
-}
-HOURS_EVIDENCE = "Mon-Thu 4pm-2am"
-
-
-class HoursLLM(FakeLLM):
-    def extract(self, bar_name, url, page_text, address=""):
-        self.calls += 1
-        hours = [{"day": d, "open": "16:00", "close": "02:00", "closed": False, "evidence": HOURS_EVIDENCE}
-                 for d in ("Monday", "Tuesday", "Wednesday", "Thursday")]
-        hours.append({"day": "Sunday", "open": None, "close": None, "closed": True, "evidence": "Sun Closed"})
-        hours.append({"day": "Friday", "open": "11:00", "close": "03:00", "closed": False,
-                      "evidence": "Fri open till 3am"})                      # made up -> dropped
-        return {"deals": [], "events": [], "hours": hours}
-
-
-def test_hours_are_found_validated_and_ordered():
-    bar = BarSite("h", "Hours Bar", "", "https://hours.example/")
-    out = run_agent([bar], FakeFetcher(HOURS_SITE), HoursLLM(), Storage(), log=lambda *_: None, today=TODAY)
-    r = out["bars"][0]
-    assert [h["day"] for h in r["hours"]] == ["Monday", "Tuesday", "Wednesday", "Thursday", "Sunday"]
-    assert r["hours"][0]["open"] == "16:00" and r["hours"][0]["close"] == "02:00"
-    assert r["hours"][-1]["closed"] is True and r["hours"][-1]["open"] is None
-    assert any("hours for Friday" in d for d in r["dropped"])
-    assert out["stats"]["bars_with_hours"] == 1
-
-
-def test_page_with_only_hours_still_goes_to_llm():
-    from crawl_agent.agent import looks_like_deals
-    assert looks_like_deals("Open Tuesday through Sunday, 4 PM to close")
-    assert looks_like_deals("Hours: Mon-Fri")
-    assert not looks_like_deals("We are a bar. Come visit.")

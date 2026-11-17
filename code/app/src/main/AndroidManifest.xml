@@ -6,6 +6,8 @@
 
     <!-- Places API and map tiles both need network access -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- "My Crawl" mode on the map shows where you are along the route -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

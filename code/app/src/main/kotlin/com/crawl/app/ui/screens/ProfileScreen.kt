@@ -37,7 +37,7 @@ import com.crawl.app.ui.theme.cardBorder
 
 @Composable
 fun ProfileScreen(
-    savedCrawls: List<Crawl> = MockData.savedCrawls(),
+    savedCrawls: List<Crawl> = emptyList(),
     onSavedCrawlClick: (crawlId: String) -> Unit = {},
     onSeeAllSavedCrawlsClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},

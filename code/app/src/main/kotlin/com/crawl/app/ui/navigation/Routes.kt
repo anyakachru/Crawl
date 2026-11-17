@@ -1,5 +1,5 @@
 package com.crawl.app.ui.navigation
-
+ 
 object Routes {
     const val HOME = "home"
     const val BROWSE = "browse"

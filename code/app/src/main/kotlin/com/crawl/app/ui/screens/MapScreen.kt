@@ -1,5 +1,7 @@
 package com.crawl.app.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -33,6 +36,8 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -54,35 +60,43 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.crawl.app.data.Bar
 import com.crawl.app.data.MockData
+import com.crawl.app.data.WalkingRoute
+import com.crawl.app.data.WalkingRouteClient
 import com.crawl.app.ui.components.BarImagePlaceholder
 import com.crawl.app.ui.components.CrowdBadge
 import com.crawl.app.ui.components.RatingRow
 import com.crawl.app.ui.components.crowdColor
 import com.crawl.app.ui.components.priceString
+import com.cs407.crawl.BuildConfig
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.MarkerComposable
 import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.launch
 
 /*
- * MapScreen  (AC-07, issue #44)
+ * MapScreen  (AC-07, AC-16, issues #43 and #44)
  *
  * Shows a pin for every bar: a dot colored by crowd level. The bar's name
  * only shows when you zoom in close (or on the pin you tapped). Tapping a pin
@@ -92,12 +106,17 @@ import kotlinx.coroutines.launch
  * The Google map is styled so Google's own places (stadiums, stores, bus
  * stops...) are hidden. Only streets, water, and our bars are shown.
  *
+ * "My Crawl" mode (shown once the crawl has stops) hides every other bar,
+ * numbers the stops in order, draws the real walking path between them
+ * (Google Routes API, see WalkingRoutes.kt), and shows your location.
+ * Location permission is asked for once at app launch (CrawlApp.kt).
+ *
  * With a MAPS_API_KEY we draw a real Google Map. Without one, we draw a
  * simple stand-in map (StandInMap below) so the screen still works.
  *
  * AI usage: I had AI help me build out some of these map features (pins,
- * zoom buttons, preview card) and help me debug the code that was already
- * here.
+ * zoom buttons, preview card, Track my crawl) and help me debug the code
+ * that was already here.
  */
 
 private val MADISON_CENTER = LatLng(43.0745, -89.3940)
@@ -126,41 +145,107 @@ fun MapScreen(
     showGoogleMap: Boolean,
     modifier: Modifier = Modifier,
     crawlBars: List<Bar> = emptyList(),
+    onOpenPlanner: () -> Unit = {},
     onAddToCrawl: (barId: String) -> Unit = {},
     onRemoveFromCrawl: (barId: String) -> Unit = {},
     loadPhotoUrl: suspend (barId: String) -> String? = { null },
     favoriteBarIds: Set<String> = emptySet(),
     onToggleFavorite: (barId: String) -> Unit = {},
 ) {
+    val context = LocalContext.current
     var selectedBarId by rememberSaveable { mutableStateOf<String?>(null) }
-    val selectedBar = bars.find { it.id == selectedBarId }
+    var myCrawlMode by rememberSaveable { mutableStateOf(false) }
+    val showingCrawl = myCrawlMode && crawlBars.isNotEmpty()
+
+    // Location is requested once at app launch (CrawlApp.kt); here we only check it.
+    val locationGranted =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+    // --- Walking route through the crawl stops ---
+    val routeClient = remember { WalkingRouteClient(context, BuildConfig.MAPS_API_KEY) }
+    val stopPoints = crawlBars.map { LatLng(it.latitude, it.longitude) }
+    val routeState by produceState<RouteState>(RouteState.Idle, showingCrawl, showGoogleMap, stopPoints) {
+        value = when {
+            !showingCrawl || !showGoogleMap -> RouteState.Idle
+            stopPoints.size < 2 -> RouteState.Idle
+            else -> {
+                value = RouteState.Loading
+                routeClient.walkingRoute(stopPoints)?.let { RouteState.Ready(it) } ?: RouteState.Failed
+            }
+        }
+    }
+
+    val visibleBars = if (showingCrawl) crawlBars else bars
+    val selectedBar = visibleBars.find { it.id == selectedBarId }
+    val stopNumbers: Map<String, Int> =
+        if (showingCrawl) crawlBars.mapIndexed { i, bar -> bar.id to i + 1 }.toMap() else emptyMap()
 
     Box(modifier = modifier.fillMaxSize()) {
         if (showGoogleMap) {
             GoogleBarMap(
-                bars = bars,
+                bars = visibleBars,
                 selectedBarId = selectedBarId,
+                stopNumbers = stopNumbers,
+                routePath = (routeState as? RouteState.Ready)?.route?.path.orEmpty(),
+                showMyLocation = locationGranted,
                 onPinClick = { barId -> selectedBarId = barId },
                 onMapClick = { selectedBarId = null },
             )
         } else {
             StandInMap(
-                bars = bars,
+                bars = visibleBars,
                 selectedBarId = selectedBarId,
+                stopNumbers = stopNumbers,
                 onPinClick = { barId -> selectedBarId = barId },
                 onMapClick = { selectedBarId = null },
             )
         }
 
-        MapHeader(
-            barCount = bars.size,
-            isPreviewMap = !showGoogleMap,
+        Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(16.dp),
-        )
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (showingCrawl) {
+                CrawlHeader(
+                    stopCount = crawlBars.size,
+                    routeState = routeState,
+                    isPreviewMap = !showGoogleMap,
+                    onEdit = onOpenPlanner,
+                )
+            } else {
+                MapHeader(barCount = bars.size, isPreviewMap = !showGoogleMap)
+            }
+
+            if (crawlBars.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                FilterChip(
+                    selected = showingCrawl,
+                    onClick = {
+                        myCrawlMode = !myCrawlMode
+                        selectedBarId = null
+                    },
+                    label = { Text(if (showingCrawl) "Show all bars" else "Track my crawl (${crawlBars.size})") },
+                    leadingIcon = {
+                        Icon(
+                            Icons.AutoMirrored.Filled.DirectionsWalk,
+                            contentDescription = null,
+                            modifier = Modifier.size(FilterChipDefaults.IconSize),
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f),
+                    ),
+                )
+            }
+        }
 
         if (selectedBar != null) {
+            val stopNumber = stopNumbers[selectedBar.id]
             val photoUrl by produceState<String?>(null, selectedBar.id) {
                 value = loadPhotoUrl(selectedBar.id)
             }
@@ -174,6 +259,9 @@ fun MapScreen(
                 onToggleCrawl = {
                     if (inCrawl) onRemoveFromCrawl(selectedBar.id) else onAddToCrawl(selectedBar.id)
                 },
+                stopLabel = stopNumber?.let { n ->
+                    crawlStopLabel(n, crawlBars, (routeState as? RouteState.Ready)?.route)
+                },
                 onClick = { onBarClick(selectedBar.id) },
                 onClose = { selectedBarId = null },
                 modifier = Modifier
@@ -184,6 +272,21 @@ fun MapScreen(
     }
 }
 
+private sealed interface RouteState {
+    data object Idle : RouteState
+    data object Loading : RouteState
+    data object Failed : RouteState
+    data class Ready(val route: WalkingRoute) : RouteState
+}
+
+/** "Stop 2 of 4 · 6 min walk to Kollege Klub" */
+private fun crawlStopLabel(stopNumber: Int, crawlBars: List<Bar>, route: WalkingRoute?): String {
+    val base = "Stop $stopNumber of ${crawlBars.size}"
+    val next = crawlBars.getOrNull(stopNumber) ?: return "$base · last stop"
+    val minutes = route?.legMinutes?.getOrNull(stopNumber - 1)
+    return if (minutes != null) "$base · $minutes min walk to ${next.name}" else "$base · next: ${next.name}"
+}
+
 // ---------------------------------------------------------------------------
 // Real Google Map
 // ---------------------------------------------------------------------------
@@ -192,16 +295,36 @@ fun MapScreen(
 private fun GoogleBarMap(
     bars: List<Bar>,
     selectedBarId: String?,
+    stopNumbers: Map<String, Int>,
+    routePath: List<LatLng>,
+    showMyLocation: Boolean,
     onPinClick: (barId: String) -> Unit,
     onMapClick: () -> Unit,
 ) {
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(MADISON_CENTER, 15f)
     }
-    val showLabels = cameraPositionState.position.zoom >= LABEL_MIN_ZOOM
+    val crawlMode = stopNumbers.isNotEmpty()
+    val showLabels = crawlMode || cameraPositionState.position.zoom >= LABEL_MIN_ZOOM
 
-    val mapProperties = remember {
-        MapProperties(mapStyleOptions = MapStyleOptions(CLEAN_MAP_STYLE))
+    // Zoom to fit the crawl when My Crawl mode turns on (or its stops change).
+    LaunchedEffect(crawlMode, bars) {
+        if (!crawlMode || bars.isEmpty()) return@LaunchedEffect
+        val builder = LatLngBounds.builder()
+        bars.forEach { builder.include(LatLng(it.latitude, it.longitude)) }
+        routePath.forEach { builder.include(it) }
+        try {
+            cameraPositionState.animate(CameraUpdateFactory.newLatLngBounds(builder.build(), 200))
+        } catch (e: IllegalStateException) {
+            // Map not laid out yet; keep the current camera.
+        }
+    }
+
+    val mapProperties = remember(showMyLocation) {
+        MapProperties(
+            mapStyleOptions = MapStyleOptions(CLEAN_MAP_STYLE),
+            isMyLocationEnabled = showMyLocation,
+        )
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -212,15 +335,25 @@ private fun GoogleBarMap(
             uiSettings = MapUiSettings(
                 zoomControlsEnabled = false,
                 mapToolbarEnabled = false,
+                myLocationButtonEnabled = showMyLocation,
             ),
             onMapClick = { onMapClick() },
         ) {
+            if (routePath.size >= 2) {
+                Polyline(
+                    points = routePath,
+                    color = MaterialTheme.colorScheme.primary,
+                    width = 14f,
+                )
+            }
+
             bars.forEach { bar ->
                 key(bar.id) {
                     val position = LatLng(bar.latitude, bar.longitude)
                     val isSelected = bar.id == selectedBarId
+                    val stopNumber = stopNumbers[bar.id]
                     MarkerComposable(
-                        bar.id, isSelected, bar.crowdLevel, showLabels,
+                        bar.id, isSelected, bar.crowdLevel, stopNumber ?: 0, showLabels,
                         state = remember(position) { MarkerState(position) },
                         title = bar.name,
                         anchor = Offset(0.5f, 1f),
@@ -232,7 +365,8 @@ private fun GoogleBarMap(
                     ) {
                         BarPin(
                             name = bar.name,
-                            dotColor = crowdColor(bar.crowdLevel),
+                            dotColor = if (stopNumber != null) MaterialTheme.colorScheme.primary else crowdColor(bar.crowdLevel),
+                            stopNumber = stopNumber,
                             isSelected = isSelected,
                             showLabel = showLabels || isSelected,
                         )
@@ -241,7 +375,7 @@ private fun GoogleBarMap(
             }
         }
 
-        // Zoom in / out buttons in the top-right corner.
+        // Zoom in / out, under Google's my-location button in the top-right corner.
         val scope = rememberCoroutineScope()
         Column(
             modifier = Modifier
@@ -274,15 +408,22 @@ private fun ZoomButton(icon: ImageVector, description: String, onClick: () -> Un
     }
 }
 
-/** The pin drawn for each bar: a name tag (when shown) above a dot in the crowd color. */
+/**
+ * The pin drawn for each bar: a name tag above a colored dot. The dot is the
+ * crowd color normally, or a numbered stop in My Crawl mode.
+ */
 @Composable
 private fun BarPin(
     name: String,
     dotColor: Color,
+    stopNumber: Int?,
     isSelected: Boolean,
     showLabel: Boolean,
 ) {
-    val dotSize = if (isSelected) 24.dp else 18.dp
+    val dotSize: Dp = when {
+        stopNumber != null -> if (isSelected) 34.dp else 28.dp
+        else -> if (isSelected) 24.dp else 18.dp
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         if (showLabel) {
             Surface(
@@ -309,7 +450,17 @@ private fun BarPin(
                 .size(dotSize)
                 .background(dotColor, CircleShape)
                 .border(2.5.dp, Color.White, CircleShape),
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            if (stopNumber != null) {
+                Text(
+                    text = "$stopNumber",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
     }
 }
 
@@ -326,6 +477,7 @@ private fun BarPin(
 private fun StandInMap(
     bars: List<Bar>,
     selectedBarId: String?,
+    stopNumbers: Map<String, Int>,
     onPinClick: (barId: String) -> Unit,
     onMapClick: () -> Unit,
 ) {
@@ -382,6 +534,7 @@ private fun StandInMap(
             // 0.0 = west/south edge, 1.0 = east/north edge
             val east = ((bar.longitude - minLng) / lngRange).toFloat()
             val north = ((bar.latitude - minLat) / latRange).toFloat()
+            val stopNumber = stopNumbers[bar.id]
 
             // A fixed-size slot centered on the bar; the pin's dot sits at its bottom center.
             Box(
@@ -396,13 +549,17 @@ private fun StandInMap(
                 Box(
                     modifier = Modifier
                         .semantics {
-                            contentDescription = "${bar.name}, ${bar.crowdLevel.label} crowd"
+                            contentDescription = buildString {
+                                if (stopNumber != null) append("Stop $stopNumber, ")
+                                append("${bar.name}, ${bar.crowdLevel.label} crowd")
+                            }
                         }
                         .clickable { onPinClick(bar.id) },
                 ) {
                     BarPin(
                         name = bar.name,
-                        dotColor = crowdColor(bar.crowdLevel),
+                        dotColor = if (stopNumber != null) MaterialTheme.colorScheme.primary else crowdColor(bar.crowdLevel),
+                        stopNumber = stopNumber,
                         isSelected = bar.id == selectedBarId,
                         showLabel = bar.id == selectedBarId,
                     )
@@ -448,6 +605,59 @@ private fun MapHeader(barCount: Int, isPreviewMap: Boolean, modifier: Modifier =
     }
 }
 
+/** Header shown in My Crawl mode: stop count plus the walking time/distance. */
+@Composable
+private fun CrawlHeader(
+    stopCount: Int,
+    routeState: RouteState,
+    isPreviewMap: Boolean,
+    onEdit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val detail = when {
+        isPreviewMap -> "Walking route needs an API key"
+        stopCount < 2 -> "Add another stop to see the walking route"
+        routeState is RouteState.Loading -> "Finding walking route…"
+        routeState is RouteState.Failed -> "Couldn't load walking route"
+        routeState is RouteState.Ready ->
+            "${routeState.route.totalMinutes} min walk · ${formatDistance(routeState.route.totalMeters)}"
+        else -> ""
+    }
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f),
+        shadowElevation = 4.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text(
+                    text = "My Crawl · $stopCount ${if (stopCount == 1) "stop" else "stops"}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (detail.isNotEmpty()) {
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            TextButton(onClick = onEdit) { Text("Edit") }
+        }
+    }
+}
+
+private fun formatDistance(meters: Int): String {
+    val miles = meters / 1609.34
+    return if (miles < 0.1) "$meters m" else "%.1f mi".format(miles)
+}
+
 /** The card that pops up when a pin is tapped: photo, quick info, and Add to crawl. */
 @Composable
 private fun BarPreviewCard(
@@ -457,6 +667,7 @@ private fun BarPreviewCard(
     onToggleFavorite: () -> Unit,
     inCrawl: Boolean,
     onToggleCrawl: () -> Unit,
+    stopLabel: String?,
     onClick: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -499,6 +710,14 @@ private fun BarPreviewCard(
             modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            if (stopLabel != null) {
+                Text(
+                    text = stopLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = bar.name,
@@ -569,5 +788,18 @@ private val PREVIEW_PHOTO_HEIGHT = 120.dp
 private fun MapScreenPreview() {
     MaterialTheme {
         MapScreen(bars = MockData.bars, onBarClick = {}, showGoogleMap = false)
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MapScreenCrawlPreview() {
+    MaterialTheme {
+        MapScreen(
+            bars = MockData.bars,
+            onBarClick = {},
+            showGoogleMap = false,
+            crawlBars = MockData.bars.take(3),
+        )
     }
 }

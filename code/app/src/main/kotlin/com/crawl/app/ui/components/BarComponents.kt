@@ -23,14 +23,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.crawl.app.data.Bar
 import com.crawl.app.data.CrowdLevel
 import com.crawl.app.ui.theme.cardBorder
@@ -92,24 +98,52 @@ fun RatingRow(rating: Double, reviewCount: Int, modifier: Modifier = Modifier) {
 }
 
 /**
- * Placeholder "photo" until we have real images: a tinted box with the
- * bar's initial. Swap for an AsyncImage (Coil) once imageUrls are real.
+ * Loads one cover photo URL for a bar (Google Places). CrawlNavHost provides
+ * BarsViewModel.loadCoverPhotoUrl here, so any bar image in the app can show
+ * the real photo without each screen passing a loader down.
+ */
+val LocalBarPhotoLoader = staticCompositionLocalOf<suspend (barId: String) -> String?> { { null } }
+
+/**
+ * A bar's cover photo. Shows the bar's initial on a tinted box while the photo
+ * loads, or if the bar has no photo.
  */
 @Composable
 fun BarImagePlaceholder(bar: Bar, modifier: Modifier = Modifier, height: Dp = 120.dp) {
-    Box(
+    BarCoverPhoto(
+        bar = bar,
+        letterStyle = MaterialTheme.typography.displaySmall,
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
-            .background(MaterialTheme.colorScheme.primaryContainer),
+            .height(height),
+    )
+}
+
+/** The photo (or initial) inside any shape/size the caller gives it. */
+@Composable
+private fun BarCoverPhoto(bar: Bar, letterStyle: TextStyle, modifier: Modifier = Modifier) {
+    val loadPhotoUrl = LocalBarPhotoLoader.current
+    val photoUrl by produceState(bar.imageUrls.firstOrNull(), bar.id) {
+        if (value == null) value = loadPhotoUrl(bar.id)
+    }
+    Box(
+        modifier = modifier.background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = bar.name.first().toString(),
-            style = MaterialTheme.typography.displaySmall,
+            text = bar.name.firstOrNull()?.toString().orEmpty(),
+            style = letterStyle,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
+        if (photoUrl != null) {
+            AsyncImage(
+                model = photoUrl,
+                contentDescription = "Photo of ${bar.name}",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
     }
 }
 
@@ -160,20 +194,13 @@ fun BarListCard(
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
+                BarCoverPhoto(
+                    bar = bar,
+                    letterStyle = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier
                         .size(72.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = bar.name.first().toString(),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
+                        .clip(RoundedCornerShape(12.dp)),
+                )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

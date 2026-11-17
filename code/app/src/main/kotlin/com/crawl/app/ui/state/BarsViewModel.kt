@@ -123,7 +123,24 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+// Map pin preview photos, cached so re-tapping a pin doesn't re-fetch it.
+    private val coverPhotoUrls = mutableMapOf<String, String?>()
 
+    /** One photo for the Map's pin preview card (fetches just 1 to keep Places costs down). */
+    suspend fun loadCoverPhotoUrl(barId: String): String? {
+        if (barId in coverPhotoUrls) return coverPhotoUrls[barId]
+        val url = try {
+            source.loadPhotoUrls(barId, max = 1).firstOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't load cover photo for $barId", e)
+            return null // don't cache failures; try again next tap
+        }
+        coverPhotoUrls[barId] = url
+        return url
+    }
+    
     fun saveCrawl(
         name: String,
         existingCrawlId: String? = null,

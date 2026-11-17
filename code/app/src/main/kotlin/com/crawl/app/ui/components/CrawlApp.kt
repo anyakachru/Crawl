@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -37,13 +38,16 @@ fun CrawlApp(
     Scaffold(
         bottomBar = { CrawlBottomBar(navController) },
     ) { innerPadding ->
-        CrawlNavHost(
-            navController = navController,
-            barsViewModel = barsViewModel,
-            isDarkTheme = isDarkTheme,
-            onDarkThemeChange = onDarkThemeChange,
-            modifier = Modifier.padding(innerPadding)
-        )
+        // Lets any bar image in the app show the bar's real photo (see BarImagePlaceholder).
+        CompositionLocalProvider(LocalBarPhotoLoader provides barsViewModel::loadCoverPhotoUrl) {
+            CrawlNavHost(
+                navController = navController,
+                barsViewModel = barsViewModel,
+                isDarkTheme = isDarkTheme,
+                onDarkThemeChange = onDarkThemeChange,
+                modifier = Modifier.padding(innerPadding)
+            )
+        }
     }
 }
 

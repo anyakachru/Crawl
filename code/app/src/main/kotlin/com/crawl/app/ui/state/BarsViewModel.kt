@@ -143,7 +143,8 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
             Log.w(TAG, "Couldn't load cover photo for $barId", e)
             return null // don't cache failures; try again next tap
         }
-        coverPhotoUrls[barId] = url
+        // Only remember real photos: "no photo" may just mean the bar list hasn't loaded yet.
+        if (url != null) coverPhotoUrls[barId] = url
         return url
     }
     

@@ -35,7 +35,7 @@ def normalize_days(days) -> list[str]:
         day = _DAY_LOOKUP.get(str(d).strip().lower().rstrip("s"), _DAY_LOOKUP.get(str(d).strip().lower()))
         if day and day not in out:
             out.append(day)
-    if "Daily" in out:
+    if "Daily" in out or len(out) == 7:   # every day of the week = daily
         return ["Daily"]
     return sorted(out, key=WEEKDAYS.index)
 
@@ -112,23 +112,44 @@ def clean_deals(raw_deals: list[dict], page_text: str, source_url: str) -> tuple
     return kept, dropped
 
 
+_PRICE_PREFIX = re.compile(r"^\s*\$\s*\d+(\.\d{1,2})?\s*")
+
+
+def _core_title(title: str) -> str:
+    """"$10 Brat Lunch Special" -> "bratlunchspecial", so it matches "Brat Lunch Special"."""
+    return re.sub(r"[^a-z0-9]", "", _PRICE_PREFIX.sub("", title).lower())
+
+
+def _compatible(a: dict, b: dict) -> bool:
+    """Price and times don't disagree (a missing value never disagrees)."""
+    return all(a.get(f) in (None, "") or b.get(f) in (None, "") or a[f] == b[f]
+               for f in ("price", "start_time", "end_time"))
+
+
 def dedupe(deals: list[dict]) -> list[dict]:
     """
-    Merges duplicates of the same special (same title + days), e.g. found on two
-    pages, or split by the LLM into one entry with the start time and another
-    with the end time. Missing fields are filled in from the duplicates.
+    Merges copies of the same special: found on two pages, split by the LLM into
+    pieces (start time in one, end time in another), or listed once per day
+    ("$4 Nutrl" Thursday + "$4 Nutrl" Friday -> one deal on Thursday and Friday).
+    Deals with a different price or different times stay separate.
     """
-    merged: dict[tuple, dict] = {}
+    merged: list[dict] = []
     for d in deals:
-        key = (d["title"].lower(), tuple(d["days"]))
-        if key not in merged:
-            merged[key] = dict(d)
-            continue
-        kept = merged[key]
-        for field, value in d.items():
-            if kept.get(field) in (None, "") and value not in (None, ""):
-                kept[field] = value
-    return list(merged.values())
+        core = _core_title(d["title"])
+        for kept in merged:
+            quote = _squash(d.get("evidence") or "").rstrip(".!,;: ")
+            same_quote = len(quote) >= 4 and quote == _squash(kept.get("evidence") or "").rstrip(".!,;: ")
+            if (same_quote or (core and core == _core_title(kept["title"]))) and _compatible(kept, d):
+                if kept.get("price") is None and d.get("price") is not None:
+                    kept["title"] = d["title"]          # prefer the title that shows the price
+                kept["days"] = normalize_days(kept["days"] + d["days"])
+                for field, value in d.items():
+                    if kept.get(field) in (None, "") and value not in (None, ""):
+                        kept[field] = value
+                break
+        else:
+            merged.append(dict(d))
+    return merged
 
 # ---------------------------------------------------------------------------
 # Events (trivia, live music, karaoke, ...)

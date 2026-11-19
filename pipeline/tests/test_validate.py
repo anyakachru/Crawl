@@ -135,3 +135,42 @@ def test_split_event_is_merged():
     b = {"title": "karaoke", "days": ["Thursday"], "date": None, "start_time": None, "end_time": "01:00"}
     merged = dedupe_events([a, b])
     assert len(merged) == 1 and merged[0]["end_time"] == "01:00"
+
+
+# --- duplicates across days ---
+
+def test_same_deal_on_different_days_is_merged():
+    deals = dedupe([
+        {"title": "$4 Nutrl", "days": ["Thursday"], "price": 4.0, "start_time": None, "end_time": None},
+        {"title": "$4 Nutrl", "days": ["Friday"], "price": 4.0, "start_time": None, "end_time": None},
+        {"title": "$4 Nutrl", "days": ["Thursday", "Friday"], "price": 4.0, "start_time": None, "end_time": None},
+        {"title": "$3 Nutrl", "days": ["Tuesday"], "price": 3.0, "start_time": None, "end_time": None},
+    ])
+    assert [(d["title"], d["days"]) for d in deals] == [("$4 Nutrl", ["Thursday", "Friday"]), ("$3 Nutrl", ["Tuesday"])]
+
+
+def test_price_in_title_and_all_seven_days_merge_into_daily():
+    week = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    deals = dedupe([
+        {"title": "Brat Lunch Special", "days": ["Daily"], "price": None},
+        {"title": "$10 Brat Lunch Special", "days": week, "price": 10.0},
+    ])
+    assert len(deals) == 1 and deals[0]["title"] == "$10 Brat Lunch Special" and deals[0]["days"] == ["Daily"]
+    assert normalize_days(week) == ["Daily"]
+
+
+def test_different_times_stay_separate():
+    deals = dedupe([
+        {"title": "Happy Hour", "days": ["Monday"], "start_time": "15:00", "end_time": "18:00"},
+        {"title": "Happy Hour", "days": ["Friday"], "start_time": "14:00", "end_time": "17:00"},
+    ])
+    assert len(deals) == 2
+
+
+def test_deals_quoting_the_same_text_are_merged():
+    quote = "$4 Busch, Miller Lite, & Coors Light Tallboys"
+    deals = dedupe([
+        {"title": "$4 Busch, Miller Lite, & Coors Light Tallboys", "days": ["Daily"], "price": 4.0, "evidence": quote},
+        {"title": "$4 Tallboys", "days": ["Daily"], "price": 4.0, "evidence": quote + "."},
+    ])
+    assert len(deals) == 1

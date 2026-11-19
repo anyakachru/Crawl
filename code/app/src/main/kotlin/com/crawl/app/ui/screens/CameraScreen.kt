@@ -54,6 +54,7 @@ fun CameraScreen(
     }
 }
 
+// Camera capture and log logic generated with assistance from Gemini.
 @Composable
 fun CameraPreviewContent(
     onBack: () -> Unit = {}

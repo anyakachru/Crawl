@@ -1,6 +1,7 @@
 package com.crawl.app.ui.state
 
 import android.app.Application
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -8,6 +9,7 @@ import com.crawl.app.data.AuthRepository
 import com.crawl.app.data.Bar
 import com.crawl.app.data.BarSource
 import com.crawl.app.data.Crawl
+import com.crawl.app.data.CrawlRepository
 import com.crawl.app.data.CrawlStatus
 import com.crawl.app.data.CrawlStop
 import com.crawl.app.data.CrowdLevel
@@ -59,8 +61,10 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     private val userRepository = UserRepository()
     private val crowdRepository = CrowdRepository()
     private val authRepository = AuthRepository()
+    private val crawlRepository = CrawlRepository()
 
     private var favoritesJob: Job? = null
+    private var crawlsJob: Job? = null
 
     // Base bar data from Places or MockData
     private val _baseBars = MutableStateFlow(MockData.bars)
@@ -100,12 +104,53 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     private val _crawlHistory = MutableStateFlow<List<CompletedCrawl>>(emptyList())
     val crawlHistory: StateFlow<List<CompletedCrawl>> = _crawlHistory.asStateFlow()
 
+    private val prefs = application.getSharedPreferences("crawl_prefs", Context.MODE_PRIVATE)
+
     private var loadJob: Job? = null
 
     init {
+        val currentUid = authRepository.currentUser?.uid.orEmpty()
+        _savedCrawls.value = loadLocalCrawls(currentUid)
         refreshBars()
         observeAuthAndFavorites()
         observeCrowdReports()
+    }
+
+    private fun persistLocalCrawls(uid: String, crawls: List<Crawl>) {
+        val key = "local_saved_crawls_${uid.ifBlank { "guest" }}"
+        try {
+            val encoded = crawls.joinToString(";;;") { crawl ->
+                "${crawl.id}|||${crawl.name}|||${crawl.date}|||${crawl.stops.joinToString(",") { it.barId }}"
+            }
+            prefs.edit().putString(key, encoded).apply()
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to persist local crawls for $key", e)
+        }
+    }
+
+    private fun loadLocalCrawls(uid: String): List<Crawl> {
+        val key = "local_saved_crawls_${uid.ifBlank { "guest" }}"
+        val raw = prefs.getString(key, null) ?: return emptyList()
+        if (raw.isBlank()) return emptyList()
+        return try {
+            raw.split(";;;").mapNotNull { entry ->
+                val parts = entry.split("|||")
+                if (parts.size >= 4) {
+                    val id = parts[0]
+                    val name = parts[1]
+                    val date = parts[2]
+                    val barIds = parts[3].split(",").filter { it.isNotBlank() }
+                    Crawl(
+                        id = id,
+                        name = name,
+                        date = date,
+                        stops = barIds.mapIndexed { i, bId -> CrawlStop(barId = bId, order = i + 1) }
+                    )
+                } else null
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
     }
 
     /** Loads the bar list. Runs at startup and again after the user allows location. */
@@ -128,17 +173,33 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             authRepository.authState.collect { user ->
                 favoritesJob?.cancel()
-                val uid = user?.uid
+                crawlsJob?.cancel()
+
+                // Immediately clear previous user's memory state on account switch
+                _savedCrawls.value = emptyList()
+                _favoriteBarIds.value = emptySet()
+
+                val uid = user?.uid.orEmpty()
                 Log.d(TAG, "observeAuthAndFavorites authState emitted uid=$uid")
-                if (!uid.isNullOrBlank()) {
+
+                if (uid.isNotBlank()) {
+                    _savedCrawls.value = loadLocalCrawls(uid)
+
                     favoritesJob = viewModelScope.launch {
                         userRepository.observeFavorites(uid).collect { favorites ->
                             Log.d(TAG, "observeAuthAndFavorites updated _favoriteBarIds for uid=$uid: $favorites")
                             _favoriteBarIds.value = favorites
                         }
                     }
+                    crawlsJob = viewModelScope.launch {
+                        crawlRepository.observeUserCrawls(uid).collect { firestoreCrawls ->
+                            _savedCrawls.value = firestoreCrawls
+                            persistLocalCrawls(uid, firestoreCrawls)
+                        }
+                    }
                 } else {
-                    Log.d(TAG, "observeAuthAndFavorites uid is null or blank; setting emptySet")
+                    Log.d(TAG, "observeAuthAndFavorites uid is null or blank; loading guest local crawls")
+                    _savedCrawls.value = loadLocalCrawls("guest")
                     _favoriteBarIds.value = emptySet()
                 }
             }
@@ -322,7 +383,11 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
             MockData.savedCrawls().find { it.id == existingCrawlId }
         } else null
 
-        if (existingInUserList != null) {
+        // edit existing crawl or create new one
+        val uid = authRepository.currentUser?.uid.orEmpty()
+
+        val crawlToReturn = if (existingInUserList != null) {
+            // editing a crawl already saved previously
             val updatedCrawl = existingInUserList.copy(
                 name = name.ifBlank { existingInUserList.name },
                 stops = stops,
@@ -330,27 +395,41 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
             _savedCrawls.update { list ->
                 list.map { if (it.id == existingCrawlId) updatedCrawl else it }
             }
-            return updatedCrawl
+            updatedCrawl
+            // editing one of the sample template crawls, converts to user-saved crawl
         } else if (existingInMockList != null) {
             val updatedCrawl = existingInMockList.copy(
                 name = name.ifBlank { existingInMockList.name },
                 stops = stops,
             )
             _savedCrawls.update { list -> listOf(updatedCrawl) + list.filter { it.id != existingCrawlId } }
-            return updatedCrawl
+            updatedCrawl
+            // creating a brand-new crawl
         } else {
             val crawlId = "crawl_${System.currentTimeMillis()}"
             val newCrawl = Crawl(
                 id = crawlId,
                 name = name.ifBlank { "My Bar Crawl" },
-                createdByUserId = MockData.currentUser.id,
+                createdByUserId = uid.ifBlank { MockData.currentUser.id },
                 date = dateStr,
                 stops = stops,
                 status = CrawlStatus.PLANNED,
             )
             _savedCrawls.update { list -> listOf(newCrawl) + list }
-            return newCrawl
+            newCrawl
         }
+
+        persistLocalCrawls(uid, _savedCrawls.value)
+
+        // save to crawl data repository
+        if (uid.isNotBlank()) {
+            viewModelScope.launch {
+                crawlRepository.saveCrawl(uid, crawlToReturn)
+                    .onFailure { Log.e(TAG, "Firestore saveCrawl failed", it)}
+            }
+        }
+
+        return crawlToReturn
     }
 
     fun loadCrawl(crawlId: String) {

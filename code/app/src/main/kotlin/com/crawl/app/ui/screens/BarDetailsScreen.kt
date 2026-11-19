@@ -77,6 +77,11 @@ import com.crawl.app.data.Bar
 import com.crawl.app.data.BarPhoto
 import com.crawl.app.data.CrowdLevel
 import com.crawl.app.data.Deal
+import com.crawl.app.data.dealsOn
+import com.crawl.app.data.upcomingDealsByDay
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import java.time.LocalDate
 import com.crawl.app.data.MockData
 import com.crawl.app.data.Review
 import com.crawl.app.ui.components.BarImagePlaceholder
@@ -86,6 +91,7 @@ import com.crawl.app.ui.components.crowdColor
 import com.crawl.app.ui.components.priceString
 import com.crawl.app.ui.state.BarsViewModel
 import kotlinx.coroutines.launch
+import com.crawl.app.data.nextDealsDay
 
 /*
  * BarDetailsScreen  (AC-08, AC-09)
@@ -187,7 +193,11 @@ fun BarDetailsScreen(
             }
 
             item {
-                DealsSection(deals = deals, modifier = Modifier.padding(horizontal = 16.dp))
+                DealsSection(
+                    deals = deals,
+                    closedToday = bar.hours.trim().equals("Closed", ignoreCase = true),
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
             }
 
             if (bar.popularDrinks.isNotEmpty()) {
@@ -411,22 +421,76 @@ private fun InfoRow(icon: @Composable () -> Unit, text: String) {
 }
 
 @Composable
-private fun DealsSection(deals: List<Deal>, modifier: Modifier = Modifier) {
+private fun DealsSection(deals: List<Deal>, closedToday: Boolean = false, modifier: Modifier = Modifier) {
+    // Today's deals on the page; the rest of the week in a pop-up, one section per day.
+    var showWeek by rememberSaveable { mutableStateOf(false) }
+    val today = remember { LocalDate.now().dayOfWeek }
+    val todaysDeals = if (closedToday) emptyList() else dealsOn(deals, today)
+    val restOfWeek = upcomingDealsByDay(deals, today)
+    val nextUp = if (todaysDeals.isEmpty()) nextDealsDay(deals, today) else null
+
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Active Deals")
-        if (deals.isEmpty()) {
+        SectionTitle("Today's Deals")
+        if (todaysDeals.isEmpty()) {
             Text(
-                text = "No deals listed right now.",
+                text = when {
+                    closedToday -> "Closed today, so no deals today."
+                    deals.isEmpty() -> "No deals listed right now."
+                    else -> "No deals today."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        deals.forEach { deal -> DealCard(deal) }
+        todaysDeals.forEach { deal -> DealCard(deal) }
+        nextUp?.let { (day, nextDeals) ->
+            Text(
+                text = if (day == "Tomorrow") "Tomorrow's deals:" else "$day deals:",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            nextDeals.forEach { deal -> DealCard(deal) }
+        }
+        if (restOfWeek.isNotEmpty()) {
+            OutlinedButton(onClick = { showWeek = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("See deals for the rest of the week")
+            }
+        }
+
+    }
+
+    if (showWeek) {
+        AlertDialog(
+            onDismissRequest = { showWeek = false },
+            title = { Text("This week's deals") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 480.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    restOfWeek.forEach { (day, dayDeals) ->
+                        Text(
+                            text = if (day == "Every day") "Every day:" else "$day deals:",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        dayDeals.forEach { deal -> DealCard(deal) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showWeek = false }) { Text("Close") }
+            },
+        )
     }
 }
 
 @Composable
-private fun DealCard(deal: Deal) {
+private fun DealCard(deal: Deal, isToday: Boolean = false) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -445,14 +509,19 @@ private fun DealCard(deal: Deal) {
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
+                val sameAsTitle = deal.description.lowercase().filter { it.isLetterOrDigit() } ==
+                    deal.title.lowercase().filter { it.isLetterOrDigit() }
+                if (deal.description.isNotBlank() && !sameAsTitle) {
+                    Text(
+                        text = deal.description,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 Text(
-                    text = deal.description,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    text = "${deal.dayOfWeek} · ${deal.timeWindow}",
+                    text = (if (isToday) "Today · " else "") + "${deal.dayOfWeek} · ${deal.timeWindow}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.secondary,
+                    fontWeight = if (isToday) FontWeight.Bold else null,
                 )
             }
         }

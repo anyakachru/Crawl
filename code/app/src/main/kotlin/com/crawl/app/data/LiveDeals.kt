@@ -1,13 +1,16 @@
 package com.crawl.app.data
 
+import java.time.DayOfWeek
+import java.time.LocalDate
+
 /*
  * LiveDeals.kt
  *
  * Deals found by the LLM pipeline (pipeline/) and published to Firestore.
  * This file is plain Kotlin (no Firebase), so it's easy to unit test:
  *   - LiveDeal: one deal document from Firestore
- *   - dealsForBar(): picks a bar's live deals and turns them into the app's Deal model,
- *     falling back to MockData when there are none yet
+ *   - dealsForBar(): picks a bar's live deals, merges duplicates, puts today's deals first,
+ *     and turns them into the app's Deal model
  */
 
 data class LiveDeal(
@@ -25,18 +28,24 @@ data class LiveDeal(
 )
 
 /**
- * The deals to show for [bar]. A live deal belongs to a bar if the ids match
- * (pipeline bars.csv uses the same ids as MockData) or the names match
- * (Places bars have Google ids, so we compare names the same way PlacesBarSource does).
- * No live deals for this bar -> the mock deals, so the screen is never empty in a demo.
+ * The deals to show for [bar], today's first. A live deal belongs to a bar if the ids match
+ * or the names match (Places bars have Google ids, so we compare names the same way
+ * PlacesBarSource does).
  */
-fun dealsForBar(bar: Bar, liveDeals: List<LiveDeal>): List<Deal> {
+fun dealsForBar(bar: Bar, liveDeals: List<LiveDeal>, today: DayOfWeek = LocalDate.now().dayOfWeek): List<Deal> {
     val name = simplifyName(bar.name)
     val matches = liveDeals.filter { deal ->
         deal.barId == bar.id || namesMatch(name, simplifyName(deal.barName))
     }
     if (matches.isEmpty()) return emptyList()
-    return matches.map { it.toAppDeal(bar.id) }
+
+    // Older pipeline runs may have saved this bar's deals under a different id (e.g. "jays"
+    // and Google's "ChIJ..."). Only keep the copy from the newest run.
+    val newestRun = matches.groupBy { it.barId }.values.maxBy { deals -> deals.maxOf { it.updatedAt } }
+
+    return mergeSameDeals(newestRun)
+        .sortedWith(compareBy<LiveDeal>({ !it.isOn(today) }, { firstDayIndex(it.days) }, { it.title }))
+        .map { it.toAppDeal(bar.id) }
 }
 
 fun LiveDeal.toAppDeal(appBarId: String): Deal = Deal(
@@ -48,14 +57,110 @@ fun LiveDeal.toAppDeal(appBarId: String): Deal = Deal(
     timeWindow = formatTimeWindow(startTime, endTime),
 )
 
+/**
+ * The same deal listed several times (found on two pages, or split by day) becomes one:
+ * "$4 Nutrl" on Thursday + "$4 Nutrl" on Friday -> "$4 Nutrl" on Thu, Fri.
+ * Deals only merge if their names match (ignoring a leading price) and their price and
+ * times don't disagree, so "$3 Nutrl" and "$4 Nutrl" stay separate.
+ */
+fun mergeSameDeals(deals: List<LiveDeal>): List<LiveDeal> {
+    val merged = mutableListOf<LiveDeal>()
+    for (deal in deals) {
+        val i = merged.indexOfFirst { it.isSameDealAs(deal) }
+        if (i == -1) {
+            merged += deal.copy(days = cleanDays(deal.days))
+            continue
+        }
+        val kept = merged[i]
+        merged[i] = kept.copy(
+            title = if (kept.price == null && deal.price != null) deal.title else kept.title,
+            description = kept.description.ifBlank { deal.description },
+            days = cleanDays(kept.days + deal.days),
+            startTime = kept.startTime ?: deal.startTime,
+            endTime = kept.endTime ?: deal.endTime,
+            price = kept.price ?: deal.price,
+        )
+    }
+    return merged
+}
+
+private fun LiveDeal.isSameDealAs(other: LiveDeal): Boolean {
+    val name = coreTitle(title)
+    return name.isNotEmpty() && name == coreTitle(other.title) &&
+        (price == null || other.price == null || price == other.price) &&
+        (startTime == null || other.startTime == null || startTime == other.startTime) &&
+        (endTime == null || other.endTime == null || endTime == other.endTime)
+}
+
+/** "$10 Brat Lunch Special" -> "bratlunchspecial", so it matches "Brat Lunch Special". */
+fun coreTitle(title: String): String =
+    simplifyName(title.replace(Regex("""^\s*\$\s*\d+(\.\d{1,2})?\s*"""), ""))
+
+/** Merged, in week order; all seven days (or any "Daily") -> ["Daily"]. */
+private fun cleanDays(days: List<String>): List<String> {
+    if ("Daily" in days) return listOf("Daily")
+    val week = ALL_DAYS.filter { it in days }
+    return if (week.size == 7) listOf("Daily") else week
+}
+
+private fun LiveDeal.isOn(today: DayOfWeek): Boolean = "Daily" in days || ALL_DAYS[today.value - 1] in days
+
+private fun firstDayIndex(days: List<String>): Int =
+    if ("Daily" in days) -1 else days.minOfOrNull { ALL_DAYS.indexOf(it).takeIf { i -> i >= 0 } ?: 7 } ?: 7
+
+/** True if a deal's day text ("Daily", "Weekdays", "Tue, Thu", "Friday") includes today. */
+fun dealIsOn(dayText: String, today: DayOfWeek = LocalDate.now().dayOfWeek): Boolean {
+    val name = ALL_DAYS[today.value - 1]
+    return when (dayText) {
+        "Daily" -> true
+        "Weekdays" -> today.value <= 5
+        "Weekends" -> today.value >= 6
+        else -> name in dayText || name.take(3) in dayText
+    }
+}
+
+/** The deals happening on [day] (today's deals on the bar page). */
+fun dealsOn(deals: List<Deal>, day: DayOfWeek = LocalDate.now().dayOfWeek): List<Deal> =
+    deals.filter { dealIsOn(it.dayOfWeek, day) }
+
+/**
+ * For the "rest of the week" pop-up: "Every day" first (if the bar has daily deals),
+ * then each of the next 6 days that has deals of its own, e.g.
+ * [("Every day", [...]), ("Thursday", [...]), ("Friday", [...])]. Days with no deals are left out.
+ */
+fun upcomingDealsByDay(deals: List<Deal>, today: DayOfWeek = LocalDate.now().dayOfWeek): List<Pair<String, List<Deal>>> {
+    val sections = mutableListOf<Pair<String, List<Deal>>>()
+    val everyDay = deals.filter { it.dayOfWeek == "Daily" }
+    if (everyDay.isNotEmpty()) sections += "Every day" to everyDay
+    for (daysAhead in 1L..6L) {
+        val day = today.plus(daysAhead)
+        val onDay = deals.filter { it.dayOfWeek != "Daily" && dealIsOn(it.dayOfWeek, day) }
+        if (onDay.isNotEmpty()) sections += ALL_DAYS[day.value - 1] to onDay
+    }
+    return sections
+}
+
+/**
+ * When a bar has no deals today: the next day this week that does, as ("Tomorrow", [...]) or
+ * ("Friday", [...]). Daily deals count too. Null if there are none in the next 6 days.
+ */
+fun nextDealsDay(deals: List<Deal>, today: DayOfWeek = LocalDate.now().dayOfWeek): Pair<String, List<Deal>>? {
+    for (daysAhead in 1L..6L) {
+        val day = today.plus(daysAhead)
+        val onDay = dealsOn(deals, day)
+        if (onDay.isNotEmpty()) return (if (daysAhead == 1L) "Tomorrow" else ALL_DAYS[day.value - 1]) to onDay
+    }
+    return null
+}
 /** "Wando's" -> "wandos", "KOLLEGE KLUB" -> "kollegeklub" */
 fun simplifyName(name: String): String = name.lowercase().filter { it.isLetterOrDigit() }
 
 private fun namesMatch(a: String, b: String): Boolean =
     a.length >= 4 && b.length >= 4 && (a.contains(b) || b.contains(a))
 
-private val WEEKDAYS = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
-private val WEEKEND = listOf("Saturday", "Sunday")
+private val ALL_DAYS = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+private val WEEKDAYS = ALL_DAYS.take(5)
+private val WEEKEND = ALL_DAYS.drop(5)
 
 /** ["Monday".."Friday"] -> "Weekdays", ["Saturday","Sunday"] -> "Weekends", ["Tuesday"] -> "Tuesday" */
 fun formatDays(days: List<String>): String = when {

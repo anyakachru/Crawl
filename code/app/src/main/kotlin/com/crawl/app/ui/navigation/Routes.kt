@@ -11,6 +11,7 @@ object Routes {
     const val CAMERA = "camera"
     const val NOTIFICATIONS = "notifications"
     const val SAVED_CRAWLS = "saved_crawls"
+    const val FRIENDS = "friends"
 
     const val LOGIN = "login"
     const val PAST_CRAWL = "past_crawl"

@@ -22,6 +22,7 @@ import com.crawl.app.ui.screens.PastCrawlScreen
 import com.crawl.app.ui.screens.CrawlPlannerScreen
 import com.crawl.app.ui.screens.CrawlSummaryScreen
 import com.crawl.app.ui.screens.HomeScreen
+import com.crawl.app.ui.screens.FriendsScreen
 import com.crawl.app.ui.screens.NotificationScreen
 import com.crawl.app.ui.screens.ProfileScreen
 import com.crawl.app.ui.screens.SavedCrawlsScreen
@@ -173,6 +174,7 @@ fun CrawlNavHost(
                     navController.navigate(Routes.SAVED_CRAWLS)
                 },
                 onNotificationsClick = { navController.navigate(Routes.NOTIFICATIONS) },
+                onFriendsClick = { navController.navigate(Routes.FRIENDS) },
                 onCameraClick = { navController.navigate(Routes.CAMERA) },
                 onLoginClick = { navController.navigate(Routes.LOGIN) },
                 favoriteBars = bars.filter { it.id in favoriteBarIds },
@@ -272,6 +274,12 @@ fun CrawlNavHost(
 
         composable(Routes.NOTIFICATIONS) {
             NotificationScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Routes.FRIENDS) {
+            FriendsScreen(
                 onBack = { navController.popBackStack() }
             )
         }

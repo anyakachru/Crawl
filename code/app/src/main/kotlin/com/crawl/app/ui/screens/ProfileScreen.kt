@@ -41,6 +41,7 @@ fun ProfileScreen(
     onSavedCrawlClick: (crawlId: String) -> Unit = {},
     onSeeAllSavedCrawlsClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},
+    onFriendsClick: () -> Unit = {},
     onCameraClick: () -> Unit = {},
     onLoginClick: () -> Unit = {},
     favoriteBars: List<Bar> = emptyList(),
@@ -229,6 +230,9 @@ fun ProfileScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
                     SettingsRow("Notifications", onClick = onNotificationsClick)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
+
+                    SettingsRow("Find & Add Friends", onClick = onFriendsClick)
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
                     SettingsRow("Camera", onClick = onCameraClick)

@@ -46,8 +46,8 @@ Run these commands from the `code/` folder. List only the commands your team has
 | Check | Command |
 |-------|---------|
 | Build |`./gradlew assembleDebug` |
-| Unit tests | [e.g., `./gradlew test` or `flutter test`] |
-| UI tests | [e.g., `./gradlew connectedAndroidTest` or `flutter test integration_test`] |
+| Unit tests | `./gradlew test`  |
+| UI tests | `./gradlew connectedAndroidTest`|
 | [Other, e.g., lint] | [command] |
 
 To confirm the app meets its requirements, check the acceptance criteria in [spec.md](./spec.md). Record results in [docs/TESTING.md](./docs/TESTING.md).

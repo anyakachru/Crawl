@@ -75,12 +75,15 @@ data class Review(
 )
 
 data class UserProfile(
-    val id: String,
-    val displayName: String,
-    val username: String,
+    val id: String = "",
+    val displayName: String = "",
+    val username: String = "",
     val avatarUrl: String? = null,
-    val favoriteBarIds: List<String>,
-    val savedCrawlIds: List<String>,
+    val favoriteBarIds: List<String> = emptyList(),
+    val savedCrawlIds: List<String> = emptyList(),
+    val email: String = "",
+    val searchKey: String = "",
+    val friendIds: List<String> = emptyList(),
 )
 
 /** A user's live "how busy is it" report (Crowd Report dialog, AC-09). */

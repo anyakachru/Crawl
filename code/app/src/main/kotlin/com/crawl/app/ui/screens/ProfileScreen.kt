@@ -1,38 +1,33 @@
 package com.crawl.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.text.style.TextOverflow
-import com.crawl.app.ui.components.BarThumbnail
-import com.crawl.app.ui.components.CrawlPhotoCard
-import com.crawl.app.ui.state.CompletedCrawl
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.crawl.app.data.Crawl
-import com.crawl.app.data.MockData
-import androidx.compose.foundation.background
-import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.crawl.app.data.Bar
+import com.crawl.app.data.Crawl
 import com.crawl.app.ui.components.AuthDialog
+import com.crawl.app.ui.components.BarThumbnail
+import com.crawl.app.ui.components.CrawlPhotoCard
 import com.crawl.app.ui.state.AuthViewModel
+import com.crawl.app.ui.state.CompletedCrawl
+import com.crawl.app.ui.state.ProfileViewModel
 import com.crawl.app.ui.theme.cardBorder
 
 @Composable
@@ -51,61 +46,37 @@ fun ProfileScreen(
     isDarkTheme: Boolean = true,
     onDarkThemeChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
+    profileViewModel: ProfileViewModel = viewModel(),
     authViewModel: AuthViewModel = viewModel(),
 ) {
-    val user = MockData.currentUser
-    val currentUser by authViewModel.currentUser.collectAsState()
+    val uiState by profileViewModel.uiState.collectAsState()
 
-    var showAccount by rememberSaveable { mutableStateOf(false) }
-    var showAbout by rememberSaveable { mutableStateOf(false) }
-    var showAuthDialog by rememberSaveable { mutableStateOf(false) }
-
-    val activeDisplayName = currentUser?.displayName?.ifBlank { null } ?: user.displayName
-    val activeEmail = currentUser?.email ?: if (currentUser?.isAnonymous == true) "Guest User" else "${user.username.removePrefix("@")}@wisc.edu"
-    val activeUsername = if (currentUser != null && !currentUser!!.isAnonymous && currentUser?.email != null) {
-        "@" + currentUser?.email?.substringBefore("@").orEmpty()
-    } else {
-        user.username
-    }
-
-    var displayName by rememberSaveable(activeDisplayName) { mutableStateOf(activeDisplayName) }
-    var username by rememberSaveable(activeUsername) { mutableStateOf(activeUsername) }
-    var email by rememberSaveable(activeEmail) { mutableStateOf(activeEmail) }
-    var avatarUri by rememberSaveable { mutableStateOf<String?>(null) }
-
-    if (showAuthDialog) {
+    if (uiState.showAuthDialog) {
         AuthDialog(
             authViewModel = authViewModel,
-            onDismiss = { showAuthDialog = false },
+            onDismiss = { profileViewModel.hideAuthDialog() },
         )
     }
 
-    if (showAccount) {
+    if (uiState.showAccountSheet) {
         AccountSheet(
-            displayName = displayName,
-            username = username,
-            email = email,
-            avatarUri = avatarUri,
+            displayName = uiState.displayName,
+            username = uiState.username,
+            email = uiState.email,
+            avatarUri = uiState.avatarUri,
             onSave = { newName, newUsername, newEmail, newAvatarUri ->
-                displayName = newName
-                username = newUsername
-                email = newEmail
-                avatarUri = newAvatarUri
-                showAccount = false
+                profileViewModel.updateProfile(newName, newUsername, newEmail, newAvatarUri)
             },
             onLogOut = {
-                authViewModel.signOut()
-                showAccount = false
+                profileViewModel.signOut()
             },
-            onDismiss = { showAccount = false },
+            onDismiss = { profileViewModel.hideAccountSheet() },
         )
     }
 
-    if (showAbout) {
-        AboutCrawlSheet(onDismiss = { showAbout = false })
+    if (uiState.showAboutSheet) {
+        AboutCrawlSheet(onDismiss = { profileViewModel.hideAboutSheet() })
     }
-
-
 
     LazyColumn(
         modifier = modifier
@@ -121,9 +92,9 @@ fun ProfileScreen(
     ) {
         item {
             ProfileHeader(
-                displayName = displayName,
-                username = username,
-                avatarUri = avatarUri
+                displayName = uiState.displayName,
+                username = uiState.username,
+                avatarUri = uiState.avatarUri
             )
         }
 
@@ -199,8 +170,6 @@ fun ProfileScreen(
             )
         }
 
-
-
         item {
             Column {
                 SectionTitle("Settings")
@@ -215,8 +184,8 @@ fun ProfileScreen(
                     ),
                     border = cardBorder(),
                 ) {
-                    if (currentUser != null && !currentUser!!.isAnonymous) {
-                        SettingsRow("Account", onClick = { showAccount = true })
+                    if (uiState.isLoggedIn && !uiState.isAnonymous) {
+                        SettingsRow("Account", onClick = { profileViewModel.showAccountSheet() })
                     } else {
                         SettingsRow("Sign In / Register", onClick = onLoginClick)
                     }
@@ -241,7 +210,7 @@ fun ProfileScreen(
                     SettingsRow("Accessibility")
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
-                    SettingsRow("About Crawl", onClick = { showAbout = true })
+                    SettingsRow("About Crawl", onClick = { profileViewModel.showAboutSheet() })
                 }
             }
         }
@@ -368,8 +337,6 @@ private fun HorizontalSavedCrawlCard(
         }
     }
 }
-
-
 
 @Composable
 private fun SettingsSwitchRow(

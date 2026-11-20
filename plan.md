@@ -136,53 +136,53 @@ Move tasks here when they are merged. Record AI assistance for each task as requ
 
 | ID | Task | Completed | Merge Request | AI Assistance |
 | :--- | :--- | :--- | :--- | :--- |
-| T-01 | Logo | 2026-10-29 | — | Yes |
-| T-07 | Gradle build setup | 2026-10-29 | — | Yes |
-| T-08 | UI for main crawl planning screens | 2026-10-29 | — | Yes |
-| T-09 | Profile UI & Flow integration | 2026-10-29 | — | Yes |
-| T-10 | Setup, Nav Architecture & Repo Docs | 2026-10-29 | — | Yes |
-| T-11 | Browse live-data integration (Browse consumes shared BarsViewModel bar list, preserves live search/category filtering) | 2026-10-29 | — | Yes |
-| T-02 | Navigation | 2026-11-02 | — | Yes |
-| T-03 | Replace MockData.kt with real bar data API | 2026-11-02 | — | Yes |
-| T-04 | Add/Remove Bar buttons | 2026-11-02 | — | Yes |
-| T-05 | Kamron Williams: Maps UI, Bar Details, Crowd report, Favorites UI | 2026-11-02 | — | Yes |
-| T-13 | Kamron: AC-15: Write design.md UI section | 2026-11-02 | — | Yes |
+| T-01 | Logo | 2026-10-29 | !23 | Yes |
+| T-07 | Gradle build setup | 2026-10-29 | !3, !12, !17 | Yes |
+| T-08 | UI for main crawl planning screens | 2026-10-29 | !4, !6, !8, !9 | Yes |
+| T-09 | Profile UI & Flow integration | 2026-10-29 | !17 | Yes |
+| T-10 | Setup, Nav Architecture & Repo Docs | 2026-10-29 | !2, !5, !10, !11, !13, !14, !16, !18, !33 | Yes |
+| T-11 | Browse live-data integration (Browse consumes shared BarsViewModel bar list, preserves live search/category filtering) | 2026-10-29 | !42 | Yes |
+| T-02 | Navigation | 2026-11-02 | !19, !21 | Yes |
+| T-03 | Replace MockData.kt with real bar data API | 2026-11-02 | !43 | Yes |
+| T-04 | Add/Remove Bar buttons | 2026-11-02 | !35 | Yes |
+| T-05 | Kamron Williams: Maps UI, Bar Details, Crowd report, Favorites UI | 2026-11-02 | !26 | Yes |
+| T-13 | Kamron: AC-15: Write design.md UI section | 2026-11-02 | !25 | Yes |
 | T-15 | Kamron Williams: AC-17: Show live Madison bars on a Google Map with interactive pins | 2026-11-02 | !28 | Yes |
 | T-16 | Kamron Williams: AC-18: Load live photos and add directions on Bar Details | 2026-11-02 | !29 | Yes |
-| T-17 | Change theme across UI | 2026-11-02 | — | Yes |
-| T-19 | Filtering - multiples | 2026-11-02 | — | Yes |
-| T-22 | Notifications Page | 2026-11-02 | — | Yes |
-| T-29 | Test navigation routing and screen functionality integration | 2026-11-02 | — | Yes |
-| T-12 | Camera Integration | 2026-11-09 | — | Yes |
+| T-17 | Change theme across UI | 2026-11-02 | !31 | Yes |
+| T-19 | Filtering - multiples | 2026-11-02 | !34 | Yes |
+| T-22 | Notifications Page | 2026-11-02 | !32 | Yes |
+| T-29 | Test navigation routing and screen functionality integration | 2026-11-02 | !21 | Yes |
+| T-12 | Camera Integration | 2026-11-09 | !30, !54 | Yes |
 | T-14 | Kamron Williams: AC-16: Set up Google Places and load live Madison bars | 2026-11-09 | !27 | Yes |
-| T-21 | Account Page | 2026-11-09 | — | Yes |
-| T-25 | Fix Crawl Summary UI | 2026-11-09 | — | Yes |
-| T-30 | Finish design.md | 2026-11-09 | — | Yes |
-| T-33 | Update CONVENTIONS.md | 2026-11-09 | — | Yes |
-| T-20 | Implement LLM, Storage, Backend to replace MockData.kt | 2026-11-11 | — | Yes |
-| T-06 | Google Maps API | 2026-11-16 | — | Yes |
-| T-18 | New Create Crawl Button | 2026-11-16 | — | Yes |
-| T-24 | About Crawl Page | 2026-11-16 | — | Yes |
-| T-26 | Fix: Can't add bar to crawl from map-bar details screen | 2026-11-16 | — | Yes |
-| T-28 | Reorder Bars on Crawl Screen | 2026-11-16 | — | Yes |
-| T-34 | Firebase Login Auth | 2026-11-16 | — | Yes |
-| T-36 | Crawl Planner Stop Arranging & Reordering | 2026-11-16 | — | Yes |
-| T-38 | Dynamic Crawl Summary & Active Crawl Execution | 2026-11-16 | — | Yes |
-| T-41 | Create stronger password requirements for account | 2026-11-16 | — | Yes |
-| T-43 | Create a track my crawl feature for map | 2026-11-16 | — | Yes |
-| T-44 | Re-work UI for Map | 2026-11-16 | — | Yes |
-| T-46 | Add friends button | 2026-11-16 | — | Yes |
-| T-47 | Design Change: Moving Favorite Bars | 2026-11-16 | — | Yes |
-| T-48 | UI Updates - Hey Bucky Box | 2026-11-16 | — | Yes |
-| T-49 | Home Screen UI Updates | 2026-11-16 | — | Yes |
-| T-50 | Implement login screen for Firebase upon app open | 2026-11-16 | — | Yes |
-| T-52 | Add a toggle light and dark mode | 2026-11-16 | — | Yes |
-| T-53 | Add a zoom out feature to the map | 2026-11-16 | — | Yes |
-| T-55 | Make map follow the light and dark toggle | 2026-11-16 | — | Yes |
-| T-60 | Add a start end crawl feature | 2026-11-16 | — | Yes |
-| T-61 | Fill in bar picture for browse bar | 2026-11-16 | — | Yes |
-| T-39 | Verify user data persistence | 2026-11-17 | — | Yes |
-| T-51 | Allow google maps to search over bars in a 5 mile radius of user location and have gemini search for deals and events from those bars | 2026-11-17 | — | Yes |
-| T-37 | Saving & Reopening Crawls Flow | 2026-11-18 | — | Yes |
-| T-31 | Connect backend server to frontend | 2026-11-19 | — | Yes |
-| T-54 | Fix camera | 2026-11-19 | — | Yes |
+| T-21 | Account Page | 2026-11-09 | !44 | Yes |
+| T-25 | Fix Crawl Summary UI | 2026-11-09 | !41 | Yes |
+| T-30 | Finish design.md | 2026-11-09 | !25, !50 | Yes |
+| T-33 | Update CONVENTIONS.md | 2026-11-09 | !22, !51 | Yes |
+| T-20 | Implement LLM, Storage, Backend to replace MockData.kt | 2026-11-11 | !43, !52 | Yes |
+| T-06 | Google Maps API | 2026-11-16 | !27, !28 | Yes |
+| T-18 | New Create Crawl Button | 2026-11-16 | !66, !75 | Yes |
+| T-24 | About Crawl Page | 2026-11-16 | !60 | Yes |
+| T-26 | Fix: Can't add bar to crawl from map-bar details screen | 2026-11-16 | !68 | Yes |
+| T-28 | Reorder Bars on Crawl Screen | 2026-11-16 | !66 | Yes |
+| T-34 | Firebase Login Auth | 2026-11-16 | !58, !59 | Yes |
+| T-36 | Crawl Planner Stop Arranging & Reordering | 2026-11-16 | !66 | Yes |
+| T-38 | Dynamic Crawl Summary & Active Crawl Execution | 2026-11-16 | !66, !67, !75 | Yes |
+| T-41 | Create stronger password requirements for account | 2026-11-16 | !73 | Yes |
+| T-43 | Create a track my crawl feature for map | 2026-11-16 | !69 | Yes |
+| T-44 | Re-work UI for Map | 2026-11-16 | !68 | Yes |
+| T-46 | Add friends button | 2026-11-16 | !82, !84 | Yes |
+| T-47 | Design Change: Moving Favorite Bars | 2026-11-16 | !61 | Yes |
+| T-48 | UI Updates - Hey Bucky Box | 2026-11-16 | !62 | Yes |
+| T-49 | Home Screen UI Updates | 2026-11-16 | !63 | Yes |
+| T-50 | Implement login screen for Firebase upon app open | 2026-11-16 | !64 | Yes |
+| T-52 | Add a toggle light and dark mode | 2026-11-16 | !65 | Yes |
+| T-53 | Add a zoom out feature to the map | 2026-11-16 | !68 | Yes |
+| T-55 | Make map follow the light and dark toggle | 2026-11-16 | !71 | Yes |
+| T-60 | Add a start end crawl feature | 2026-11-16 | !77 | Yes |
+| T-61 | Fill in bar picture for browse bar | 2026-11-16 | !78 | Yes |
+| T-39 | Verify user data persistence | 2026-11-17 | !80 | Yes |
+| T-51 | Allow google maps to search over bars in a 5 mile radius of user location and have gemini search for deals and events from those bars | 2026-11-17 | !72 | Yes |
+| T-37 | Saving & Reopening Crawls Flow | 2026-11-18 | !79 | Yes |
+| T-31 | Connect backend server to frontend | 2026-11-19 | !48, !53 | Yes |
+| T-54 | Fix camera | 2026-11-19 | !83 | Yes |

@@ -73,6 +73,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.crawl.app.data.METERS_PER_MILE
+import com.crawl.app.data.reportRangeMeters
 import com.crawl.app.data.Bar
 import com.crawl.app.data.BarPhoto
 import com.crawl.app.data.CrowdLevel
@@ -113,6 +115,9 @@ fun BarDetailsScreen(
     bar: Bar,
     isFavorite: Boolean,
     photoUrls: List<String>,
+    // How far the user is from this bar right now, or null if we don't know
+    // (location off / no fix yet). Report Crowd only works when they're at the bar.
+    metersAway: Double?,
     onBack: () -> Unit,
     onToggleFavorite: () -> Unit,
     onReportCrowd: (CrowdLevel) -> Unit,
@@ -184,6 +189,7 @@ fun BarDetailsScreen(
                     },
                     onDirections = { openWalkingDirections(context, bar) },
                     onReportCrowd = { showCrowdDialog = true },
+                    reportBlockedReason = reportBlockedReason(bar, metersAway),
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
@@ -232,11 +238,11 @@ fun BarDetailsScreen(
 
     if (showCrowdDialog) {
         CrowdReportDialog(
-            currentLevel = bar.crowdLevel,
+            currentLevel = bar.crowdLevel.takeIf { bar.hasCrowdData }, // no "Current" tag without real data
             onLevelChosen = { level ->
                 onReportCrowd(level)
                 showCrowdDialog = false
-                scope.launch { snackbarHostState.showSnackbar("Thanks! Crowd set to ${level.label}") }
+                scope.launch { snackbarHostState.showSnackbar("Thanks for the report!") }
             },
             onDismiss = { showCrowdDialog = false },
         )
@@ -342,7 +348,7 @@ private fun TitleSection(bar: Bar, modifier: Modifier = Modifier) {
             )
         }
         RatingRow(bar.rating, bar.reviewCount)
-        CrowdBadge(bar.crowdLevel, bar.waitMinutes)
+        CrowdBadge(bar)
         if (bar.description.isNotBlank()) {
             Text(text = bar.description, style = MaterialTheme.typography.bodyMedium)
         }
@@ -354,6 +360,7 @@ private fun ActionButtons(
     onAddToCrawl: () -> Unit,
     onDirections: () -> Unit,
     onReportCrowd: () -> Unit,
+    reportBlockedReason: String?, // null = allowed to report
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -368,13 +375,36 @@ private fun ActionButtons(
                 Spacer(Modifier.width(6.dp))
                 Text("Directions")
             }
-            OutlinedButton(onClick = onReportCrowd, modifier = Modifier.weight(1f)) {
+            OutlinedButton(
+                onClick = onReportCrowd,
+                enabled = reportBlockedReason == null,
+                modifier = Modifier.weight(1f),
+            ) {
                 Icon(Icons.Filled.Groups, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
                 Text("Report Crowd")
             }
         }
+        if (reportBlockedReason != null) {
+            Text(
+                text = reportBlockedReason,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
+}
+
+/**
+ * Why the user can't report this bar's crowd right now, or null if they can.
+ * Only people at the bar can report, so the crowd info stays accurate.
+ */
+private fun reportBlockedReason(bar: Bar, metersAway: Double?): String? {
+    if (metersAway == null) return "Turn on location to report the crowd here."
+    if (metersAway <= reportRangeMeters(bar)) return null
+    val feetAway = metersAway / 0.3048
+    val away = if (feetAway < 1000) "${feetAway.toInt()} ft" else "%.1f mi".format(metersAway / METERS_PER_MILE)
+    return "You're $away away. You can report the crowd once you're at ${bar.name}."
 }
 
 /**
@@ -596,7 +626,7 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 /** Tapping a level reports it and closes the dialog right away. */
 @Composable
 private fun CrowdReportDialog(
-    currentLevel: CrowdLevel,
+    currentLevel: CrowdLevel?,
     onLevelChosen: (CrowdLevel) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -672,6 +702,7 @@ private fun BarDetailsScreenPreview() {
             bar = MockData.bars.first(),
             isFavorite = true,
             photoUrls = emptyList(),
+            metersAway = 10.0,
             onBack = {},
             onToggleFavorite = {},
             onReportCrowd = {},

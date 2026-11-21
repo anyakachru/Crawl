@@ -13,6 +13,8 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.crawl.app.data.metersFromBar
+import com.crawl.app.data.rememberCurrentLocation
 import com.crawl.app.data.dealsForBar
 import com.crawl.app.ui.screens.BarDetailsScreen
 import com.crawl.app.ui.screens.BrowseScreen
@@ -52,6 +54,7 @@ fun CrawlNavHost(
     val favoriteBarIds by barsViewModel.favoriteBarIds.collectAsStateWithLifecycle()
     val crawlBarIds by barsViewModel.crawlBarIds.collectAsStateWithLifecycle()
     val savedCrawls by barsViewModel.savedCrawls.collectAsStateWithLifecycle()
+    val shareCheckIns by barsViewModel.shareCheckIns.collectAsStateWithLifecycle()
     val crawlStatus by barsViewModel.crawlStatus.collectAsStateWithLifecycle()
     val crawlHistory by barsViewModel.crawlHistory.collectAsStateWithLifecycle()
 
@@ -183,6 +186,8 @@ fun CrawlNavHost(
                 loadPhotoUrl = barsViewModel::loadCoverPhotoUrl,
                 isDarkTheme = isDarkTheme,
                 onDarkThemeChange = onDarkThemeChange,
+                shareCheckIns = shareCheckIns == true,
+                onShareCheckInsChange = barsViewModel::setShareCheckIns,
             )
         }
 
@@ -239,14 +244,19 @@ fun CrawlNavHost(
                     modifier = Modifier.fillMaxSize().wrapContentSize(),
                 )
             } else {
+                // Live GPS while this screen is open, so Report Crowd only works at the bar.
+                val here = rememberCurrentLocation(enabled = true)
                 BarDetailsScreen(
                     bar = bar,
+                    metersAway = here?.let { metersFromBar(it.latitude, it.longitude, bar) },
                     isFavorite = bar.id in favoriteBarIds,
                     photoUrls = photoUrls,
                     deals = dealsForBar(bar, liveDeals),
                     onBack = { navController.popBackStack() },
                     onToggleFavorite = { barsViewModel.toggleFavorite(bar.id) },
-                    onReportCrowd = { level -> barsViewModel.reportCrowd(bar.id, level) },
+                    onReportCrowd = { level ->
+                        here?.let { barsViewModel.reportCrowd(bar.id, level, it.latitude, it.longitude) }
+                    },
                     onAddToCrawl = { barsViewModel.addToCrawl(bar.id) },
                     onOpenPlanner = { navController.navigate(Routes.CRAWL_PLANNER) },
                 )

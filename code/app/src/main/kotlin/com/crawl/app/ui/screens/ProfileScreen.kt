@@ -50,6 +50,8 @@ fun ProfileScreen(
     loadPhotoUrl: suspend (barId: String) -> String? = { null },
     isDarkTheme: Boolean = true,
     onDarkThemeChange: (Boolean) -> Unit = {},
+    shareCheckIns: Boolean = false,
+    onShareCheckInsChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     authViewModel: AuthViewModel = viewModel(),
 ) {
@@ -226,6 +228,14 @@ fun ProfileScreen(
                         title = "Dark Mode",
                         checked = isDarkTheme,
                         onCheckedChange = onDarkThemeChange
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
+
+                    // Anonymous "I'm at this bar" crowd counts (see BarPresence.kt)
+                    SettingsSwitchRow(
+                        title = "Share Bar Check-ins",
+                        checked = shareCheckIns,
+                        onCheckedChange = onShareCheckInsChange
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 

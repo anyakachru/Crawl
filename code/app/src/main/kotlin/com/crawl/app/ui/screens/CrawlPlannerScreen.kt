@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crawl.app.data.Bar
 import com.crawl.app.data.Crawl
+import com.crawl.app.ui.components.BarImagePlaceholder
+import androidx.compose.ui.graphics.Brush
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -167,11 +169,7 @@ fun CrawlPlannerScreen(
     val durationText = if (hours == 0) "$mins mins" else if (mins == 0) "$hours hrs" else "$hours hrs $mins mins"
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Crawl Planner", fontWeight = FontWeight.Bold) },
-            )
-        },
+        topBar = { PlannerHeader(firstBar = itineraryBars.firstOrNull()) },
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -480,6 +478,51 @@ fun CrawlStopCard(
                         tint = if (canMoveDown) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.3f),
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Top of the planner: the first stop's photo with the title over it, so the
+ * crawl feels like a plan. Changes when the stops are reordered. With no stops
+ * yet it's just the title.
+ */
+@Composable
+private fun PlannerHeader(firstBar: Bar?) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(if (firstBar != null) 180.dp else 72.dp),
+    ) {
+        if (firstBar != null) {
+            BarImagePlaceholder(bar = firstBar, height = 180.dp)
+            // Darkens the bottom of the photo so the white title is readable on any picture.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)))),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Text(
+                text = "Crawl Planner",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (firstBar != null) Color.White else MaterialTheme.colorScheme.onSurface,
+            )
+            if (firstBar != null) {
+                Text(
+                    text = "Starting at ${firstBar.name}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
             }
         }
     }

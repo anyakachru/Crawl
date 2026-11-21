@@ -146,7 +146,8 @@ class PlacesBarSource(context: Context, apiKey: String) : BarSource {
             latitude = location.latitude,
             longitude = location.longitude,
             hours = todaysHours(this) ?: mock?.hours ?: "Hours unavailable",
-            categories = mock?.categories.orEmpty(),
+            // Our own tags if we have them, otherwise what Google's place types tell us.
+            categories = mock?.categories ?: categoriesFromPlaceTypes(placeTypes.orEmpty()),
             rating = rating ?: mock?.rating ?: 0.0,
             reviewCount = userRatingCount ?: mock?.reviewCount ?: 0,
             priceLevel = priceLevel ?: mock?.priceLevel ?: 1,
@@ -219,6 +220,9 @@ class PlacesBarSource(context: Context, apiKey: String) : BarSource {
             Place.Field.PRICE_LEVEL,
             Place.Field.OPENING_HOURS,
             Place.Field.PHOTO_METADATAS,
+            // Lets the crawl builder tell sports bars, clubs, etc. apart. Same price
+            // tier as the rating/hours fields above, so it doesn't add cost.
+            Place.Field.TYPES,
         )
     }
 }

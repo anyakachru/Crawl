@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import com.crawl.app.ui.state.FriendsViewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -175,28 +176,16 @@ fun HomeScreen(
 }
 
 @Composable
-private fun AddFriendsDialog(onDismiss: () -> Unit) {
-    var searchQuery by rememberSaveable { mutableStateOf("") }
+private fun AddFriendsDialog(
+    onDismiss: () -> Unit,
+    friendsViewModel: FriendsViewModel = viewModel()
+) {
+    val searchQuery by friendsViewModel.query.collectAsState()
+    val searchResults by friendsViewModel.searchResults.collectAsState()
+    val friends by friendsViewModel.friends.collectAsState()
+    val isLoading by friendsViewModel.isLoading.collectAsState()
 
-    val allPeople = remember {
-        listOf(
-            Pair("Jamie Lee", "@jamielee"),
-            Pair("Sam Ortiz", "@samo"),
-            Pair("Alex Miller", "@alexm"),
-            Pair("Taylor Swift", "@taylors"),
-            Pair("Jordan Smith", "@jordans"),
-            Pair("Morgan Davis", "@morgand"),
-        )
-    }
-
-    val filteredPeople = remember(searchQuery) {
-        val q = searchQuery.trim().lowercase()
-        if (q.isEmpty()) allPeople else allPeople.filter {
-            it.first.lowercase().contains(q) || it.second.lowercase().contains(q)
-        }
-    }
-
-    var addedUserIds by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    val friendIds = remember(friends) { friends.map { it.id }.toSet() }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -205,17 +194,17 @@ private fun AddFriendsDialog(onDismiss: () -> Unit) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(300.dp),
+                    .height(320.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedTextField(
                     value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search by name or username…") },
+                    onValueChange = { friendsViewModel.onQueryChange(it) },
+                    placeholder = { Text("Search by name, @username, or email…") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
+                            IconButton(onClick = { friendsViewModel.onQueryChange("") }) {
                                 Icon(Icons.Filled.Clear, contentDescription = "Clear search")
                             }
                         }
@@ -225,32 +214,52 @@ private fun AddFriendsDialog(onDismiss: () -> Unit) {
                     shape = RoundedCornerShape(50),
                 )
 
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(filteredPeople) { person ->
-                        val isAdded = person.second in addedUserIds
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(person.first, fontWeight = FontWeight.SemiBold)
-                                Text(person.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Button(
-                                onClick = {
-                                    addedUserIds = if (isAdded) addedUserIds - person.second else addedUserIds + person.second
-                                },
-                                colors = if (isAdded) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
-                                         else ButtonDefaults.buttonColors(),
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                    }
+                } else if (searchQuery.isNotBlank() && searchResults.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No users found matching '$searchQuery'",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(searchResults) { person ->
+                            val isAdded = person.id in friendIds
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(if (isAdded) "Added" else "Add")
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(person.displayName, fontWeight = FontWeight.SemiBold)
+                                    Text(person.username, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Button(
+                                    onClick = {
+                                        if (isAdded) friendsViewModel.removeFriend(person.id)
+                                        else friendsViewModel.addFriend(person.id)
+                                    },
+                                    colors = if (isAdded) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+                                             else ButtonDefaults.buttonColors(),
+                                ) {
+                                    Text(if (isAdded) "Added" else "Add")
+                                }
                             }
                         }
                     }

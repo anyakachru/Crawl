@@ -223,18 +223,53 @@ class UserRepository(
         awaitClose { registration.remove() }
     }
 
-    /** Adds a friend UID to the user's friendIds array in Firestore. */
+    /** Adds a friend UID to the user's friendIds array in Firestore and sends a notification. */
     fun addFriend(
         currentUid: String,
         friendUid: String,
+        currentDisplayName: String = "A user",
         onSuccess: () -> Unit = {},
         onFailure: (Exception) -> Unit = {}
     ) {
         if (currentUid.isBlank() || friendUid.isBlank()) return
         db.collection("users").document(currentUid)
             .set(mapOf("friendIds" to FieldValue.arrayUnion(friendUid)), SetOptions.merge())
-            .addOnSuccessListener { onSuccess() }
+            .addOnSuccessListener {
+                // Write notification document to friend's notifications in Firestore
+                val notification = mapOf(
+                    "type" to "FRIEND_ADDED",
+                    "fromUserId" to currentUid,
+                    "title" to "New Friend",
+                    "message" to "$currentDisplayName added you as a friend!",
+                    "timestamp" to FieldValue.serverTimestamp(),
+                    "read" to false
+                )
+                db.collection("users").document(friendUid)
+                    .collection("notifications")
+                    .add(notification)
+
+                onSuccess()
+            }
             .addOnFailureListener { e -> onFailure(e) }
+    }
+
+    /** Checks if a username is already taken by another user in Firestore. */
+    fun checkUsernameAvailable(username: String, callback: (Boolean) -> Unit) {
+        val clean = username.trim().lowercase()
+        if (clean.isBlank()) {
+            callback(true)
+            return
+        }
+        db.collection("users")
+            .whereEqualTo("username", clean)
+            .limit(1)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                callback(snapshot.isEmpty)
+            }
+            .addOnFailureListener {
+                callback(true)
+            }
     }
 
     /** Removes a friend UID from the user's friendIds array in Firestore. */

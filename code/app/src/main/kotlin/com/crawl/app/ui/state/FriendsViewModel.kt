@@ -71,9 +71,11 @@ class FriendsViewModel(
     fun addFriend(friendUid: String) {
         val uid = currentUid
         if (uid.isBlank() || friendUid.isBlank()) return
+        val currentName = authRepository.currentUser?.displayName.orEmpty().ifBlank { "A Crawl user" }
         userRepository.addFriend(
             currentUid = uid,
             friendUid = friendUid,
+            currentDisplayName = currentName,
             onSuccess = {
                 observeFriendsList()
             }

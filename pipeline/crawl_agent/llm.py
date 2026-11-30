@@ -26,7 +26,8 @@ Today's date: {today}
 
 General rules:
 - Only include things clearly stated on the page. Never guess or invent.
-- Each special or event is ONE entry with all its fields filled in (never split one into several entries).
+- Each special or event is ONE entry with all its fields filled in (never split one special's start and
+  end time, or its days, into separate entries).
 - "days" must be full weekday names (e.g. "Thursday") or ["Daily"].
 - start_time / end_time are 24-hour "HH:MM" like "17:00" (no seconds, no time zone), or null if the page doesn't say.
 - price is the main dollar amount as a number (e.g. 2 for "$2"), or null.
@@ -36,6 +37,14 @@ General rules:
 
 DEALS: recurring drink/food specials and happy hours (e.g. "Taco Tuesday $2 tacos").
 Do not list regular menu items or kids' meals as deals.
+- ONE entry per price: when a day lists several specials with their own prices (e.g. "$2.50 16oz beers,
+  $4.00 bomb shots, $4.00 doubles"), make a separate entry for each one. Never combine them into one
+  entry like "Thursday Drink Specials".
+- Start the title with the price exactly as the page shows it: "$2.50 16oz Beers", "$4 Bomb Shots",
+  "50¢ Wings", "2 for 1 on All Drinks". Name what is on special, not the day.
+- "evidence" is the text of THIS special's own line(s), not the whole day's list.
+- If a schedule splits a day into parts like "Afternoon" and "Night" without clock times, leave
+  start_time and end_time null and say which part in the description (e.g. "Thursday night").
 
 EVENTS: things happening at the bar, e.g. trivia, karaoke, live music, DJ nights,
 game-day watch parties, line dancing, bingo, open mic, comedy.
@@ -78,9 +87,10 @@ SEARCH_PROMPT = """Search Google for "{bar_name} {city} deals", "{bar_name} {cit
 "{bar_name} {city} happy hour" to find web pages that list the current drink specials, happy hour
 deals, or weekly events (trivia, karaoke, live music) of the bar "{bar_name}" at {address}.
 The website Google Maps lists for the bar may be old or wrong, so also look for its real current website.
-Prefer pages on the bar's own website (for example a specials, happy hour, or events page),
-then local guides or event listings from the past year. Skip Facebook, Instagram, TikTok, X, Yelp
-and TripAdvisor. Answer with the full URL of each page, one per line, and nothing else."""
+Give up to 6 pages, from as many different websites as you can: the bar's own website(s), then local
+news, campus papers, city guides or event listings from the past year that list its specials.
+Skip Facebook, Instagram, TikTok, X, Yelp and TripAdvisor.
+Answer with the full URL of each page, one per line, and nothing else."""
 
 
 def city_of(address: str) -> str:
@@ -107,7 +117,7 @@ EXTRACTION_SCHEMA = {
             "items": {
                 "type": "OBJECT",
                 "properties": {
-                    "title": {"type": "STRING", "description": "Short name, e.g. '$2 Tacos'"},
+                    "title": {"type": "STRING", "description": "Price first, then what's on special, e.g. '$2.50 16oz Beers'"},
                     "description": {"type": "STRING", "description": "One sentence, or empty string"},
                     "days": _DAYS,
                     "start_time": _TIME,

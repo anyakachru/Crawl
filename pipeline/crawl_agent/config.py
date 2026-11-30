@@ -31,11 +31,6 @@ SEARCH_CENTER = (43.0740, -89.3965)   # (latitude, longitude)
 SEARCH_RADIUS_MILES = 3.0
 MAX_PLACES_SEARCHES = 40              # most Google searches per run (every search is billed)
 
-# Google sometimes lists an old or wrong website for a bar. Put the real one here
-# (the bar's name, or a distinctive part of it -> its real website).
-WEBSITE_FIXES = {
-    "Kollege Klub": "https://kkwisconsin.com/",
-}
 
 # Be polite to bar websites
 USER_AGENT = "CrawlAppBot/1.0 (UW-Madison CS407 student project)"
@@ -44,6 +39,10 @@ REQUEST_TIMEOUT_SECONDS = 15
 MAX_EXTRA_PAGES_PER_BAR = 4          # deal/event links followed from each page
 MAX_PAGES_PER_BAR = 12               # total pages read per bar (homepage included)
 MAX_LINK_DEPTH = 2                   # homepage -> specials page -> location/day pages
+# A homepage with less readable text than this is a landing page ("Enter website" -> the real site
+# on another domain), so the agent follows its links to other websites too.
+LANDING_PAGE_MAX_CHARS = 600
+MAX_LINKED_SITES = 4                 # other websites checked from a landing page
 MAX_PAGE_CHARS = 12_000              # trim long pages before sending to the LLM
 
 # Specials posted as pictures or PDFs (common on BentoBox/Squarespace bar sites)
@@ -56,10 +55,11 @@ OCR_VERSION = "1"
 GEMINI_PICKS_LINKS = True            # 1) Gemini looks at every link on the homepage and picks the deal pages
 GEMINI_WEB_SEARCH = True             # 2) still nothing? Gemini searches Google for the bar's specials pages
 MAX_PICKED_LINKS = 5                 # pages Gemini may pick from the homepage
-MAX_SEARCH_RESULTS = 4               # pages read from the Google search
-SEARCH_VERSION = "2"                 # bump if you change the link-picking or search prompts                    # bump if you change the image-transcription prompt
+MAX_SEARCH_RESULTS = 6               # websites from the Google search to dig through
+MAX_PAGES_PER_SEARCH_SITE = 6        # pages read on each of those websites (the page found + links clicked)
+SEARCH_VERSION = "3"                 # bump if you change the link-picking or search prompts                    # bump if you change the image-transcription prompt
 LLM_TIMEOUT_SECONDS = 180            # newer models can take a while to answer
 LLM_SECONDS_BETWEEN_CALLS = 4.0      # space out Gemini calls to stay under free-tier limits
 
 # Bump this when you change the LLM prompt, so cached answers are redone.
-PROMPT_VERSION = "5"   # 5 = deals + events, filtered to this bar's address
+PROMPT_VERSION = "6"   # 6 = one deal per price, price at the start of the title

@@ -530,6 +530,19 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun deleteCrawl(crawlId: String) {
+        val uid = authRepository.currentUser?.uid.orEmpty()
+        _savedCrawls.update { list -> list.filter { it.id != crawlId } }
+        persistLocalCrawls(uid, _savedCrawls.value)
+
+        if (uid.isNotBlank()) {
+            viewModelScope.launch {
+                crawlRepository.deleteCrawl(uid, crawlId)
+                    .onFailure { Log.e(TAG, "Firestore deleteCrawl failed", it) }
+            }
+        }
+    }
+
     /**
      * Replaces the crawl with these bars, in order (from "Build my crawl").
      * Anything that was running is reset to planning.

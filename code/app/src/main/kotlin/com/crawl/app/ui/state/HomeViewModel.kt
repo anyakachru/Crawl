@@ -70,13 +70,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     /** X on the "Where's the night taking you?" page. */
     fun dismissPlanBanner() {
         prefs.edit().putBoolean(KEY_HERO_DISMISSED, true).apply()
-        _isPlanBannerDismissed.value = true
+        _uiState.value = _uiState.value.copy(isPlanBannerDismissed = true)
     }
 
     /** X on the "Let Crawl build your crawl" page. */
     fun dismissBuildBanner() {
         prefs.edit().putBoolean(KEY_BUILD_BANNER_DISMISSED, true).apply()
-        _isBuildBannerDismissed.value = true
+        _uiState.value = _uiState.value.copy(isBuildBannerDismissed = true)
     }
 
     fun showAddFriendsDialog() {

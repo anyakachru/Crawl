@@ -229,6 +229,7 @@ fun CrawlNavHost(
                     barsViewModel.loadCrawl(crawlId)
                     navController.navigate(Routes.crawlPlanner(crawlId))
                 },
+                onDeleteCrawl = barsViewModel::deleteCrawl,
                 onBack = { navController.popBackStack() },
                 loadPhotoUrl = barsViewModel::loadCoverPhotoUrl,
             )

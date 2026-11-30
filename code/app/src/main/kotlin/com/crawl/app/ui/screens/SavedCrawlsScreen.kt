@@ -16,7 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -47,6 +47,7 @@ fun SavedCrawlsScreen(
     savedCrawls: List<Crawl>,
     bars: List<Bar>,
     onCrawlClick: (crawlId: String) -> Unit,
+    onDeleteCrawl: (crawlId: String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     loadPhotoUrl: suspend (barId: String) -> String? = { null },
@@ -82,7 +83,13 @@ fun SavedCrawlsScreen(
         }
 
         items(savedCrawls, key = { it.id }) { crawl ->
-            SavedCrawlRow(crawl = crawl, bars = bars, loadPhotoUrl = loadPhotoUrl, onClick = { onCrawlClick(crawl.id) })
+            SavedCrawlRow(
+                crawl = crawl,
+                bars = bars,
+                loadPhotoUrl = loadPhotoUrl,
+                onClick = { onCrawlClick(crawl.id) },
+                onDelete = { onDeleteCrawl(crawl.id) }
+            )
         }
     }
 }
@@ -93,6 +100,7 @@ private fun SavedCrawlRow(
     bars: List<Bar>,
     loadPhotoUrl: suspend (barId: String) -> String?,
     onClick: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     val stops = crawl.stops.sortedBy { it.order }
     // Live bar names when the bar is loaded, otherwise the sample data's name.
@@ -153,11 +161,13 @@ private fun SavedCrawlRow(
                 )
             }
 
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = "Open ${crawl.name}",
-                tint = MaterialTheme.colorScheme.secondary,
-            )
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "Delete ${crawl.name}",
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }

@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-
+//
 object SharedFeedStore {
     private val _reviews = MutableStateFlow(MockData.reviews)
     val reviews: StateFlow<List<Review>> = _reviews.asStateFlow()

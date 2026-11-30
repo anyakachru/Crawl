@@ -110,15 +110,16 @@ fun HomeScreen(
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        if (!uiState.isHeroDismissed) {
+        if (!uiState.isPlanBannerDismissed || !uiState.isBuildBannerDismissed) {
             item {
                 HeroBanner(
                     userName = firstName,
+                    showPlanCard = !uiState.isPlanBannerDismissed,
+                    showBuildCard = !uiState.isBuildBannerDismissed,
                     onStartCrawlClick = onStartCrawlClick,
                     onBuildCrawlClick = onBuildCrawlClick,
-                    onDismiss = {
-                        homeViewModel.dismissHeroBanner()
-                    },
+                    onDismissPlan = { homeViewModel.dismissPlanBanner() },
+                    onDismissBuild = { homeViewModel.dismissBuildBanner() },
                 )
             }
         }
@@ -358,25 +359,33 @@ private fun CreatePostDialog(
 
 /**
  * The top-of-Home banner. Swipe right for page 2, "Let Crawl build your crawl",
- * which opens the Build Crawl screen. The X hides the whole banner.
+ * which opens the Build Crawl screen. Each page's X hides only that page; once
+ * only one page is left it shows on its own, without page dots.
  */
 @Composable
 private fun HeroBanner(
     userName: String,
+    showPlanCard: Boolean,
+    showBuildCard: Boolean,
     onStartCrawlClick: () -> Unit,
     onBuildCrawlClick: () -> Unit,
-    onDismiss: () -> Unit,
+    onDismissPlan: () -> Unit,
+    onDismissBuild: () -> Unit,
 ) {
-    val pagerState = rememberPagerState(pageCount = { 2 })
+    val pages = buildList {
+        if (showPlanCard) add(0)
+        if (showBuildCard) add(1)
+    }
+    val pagerState = rememberPagerState(pageCount = { pages.size })
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        HorizontalPager(state = pagerState, verticalAlignment = Alignment.Top) { page ->
-            when (page) {
-                0 -> PlanCrawlCard(userName, onStartCrawlClick, onDismiss)
-                else -> BuildCrawlCard(onBuildCrawlClick, onDismiss)
+        HorizontalPager(state = pagerState, verticalAlignment = Alignment.Top) { index ->
+            when (pages[index]) {
+                0 -> PlanCrawlCard(userName, onStartCrawlClick, onDismissPlan)
+                else -> BuildCrawlCard(onBuildCrawlClick, onDismissBuild)
             }
         }
-        // Page dots, so people know they can swipe.
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Page dots, so people know they can swipe (only when there are two pages).
+        if (pages.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             repeat(pagerState.pageCount) { index ->
                 val selected = pagerState.currentPage == index
                 Box(

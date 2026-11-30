@@ -20,7 +20,7 @@ fun NotificationScreen(
     var notificationsEnabled by remember { mutableStateOf(true) }
     var crawlReminders by remember { mutableStateOf(true) }
     var happyHourAlerts by remember { mutableStateOf(true) }
-    var friendActivity by remember { mutableStateOf(false) }
+    var friendActivity by remember { mutableStateOf(true) }
     var soundEnabled by remember { mutableStateOf(true) }
     var vibrationEnabled by remember { mutableStateOf(true) }
 

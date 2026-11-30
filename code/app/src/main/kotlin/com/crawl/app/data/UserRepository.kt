@@ -4,11 +4,23 @@ import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+
+data class InAppNotification(
+    val id: String = "",
+    val type: String = "",
+    val fromUserId: String = "",
+    val crawlId: String = "",
+    val title: String = "",
+    val message: String = "",
+    val timestamp: String = "",
+    val read: Boolean = false
+)
 
 /**
  * Handles persistence for user-specific data (favorites, profile settings, friends)
@@ -270,6 +282,78 @@ class UserRepository(
             .addOnFailureListener {
                 callback(true)
             }
+    }
+
+    /** Streams real-time in-app notifications from users/{uid}/notifications */
+    fun observeNotifications(uid: String): Flow<List<InAppNotification>> = callbackFlow {
+        if (uid.isBlank()) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+
+        val registration = db.collection("users")
+            .document(uid)
+            .collection("notifications")
+            .orderBy("timestamp", Query.Direction.DESCENDING)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) {
+                    trySend(emptyList())
+                    return@addSnapshotListener
+                }
+
+                val list = snapshot.documents.mapNotNull { doc ->
+                    val type = doc.getString("type").orEmpty()
+                    val title = doc.getString("title").orEmpty()
+                    val message = doc.getString("message").orEmpty()
+                    val fromUserId = doc.getString("fromUserId").orEmpty()
+                    val crawlId = doc.getString("crawlId").orEmpty()
+                    val timestamp = doc.getTimestamp("timestamp")
+                    val read = doc.getBoolean("read") ?: false
+                    InAppNotification(
+                        id = doc.id,
+                        type = type,
+                        fromUserId = fromUserId,
+                        crawlId = crawlId,
+                        title = title,
+                        message = message,
+                        read = read
+                    )
+                }
+                trySend(list)
+            }
+
+        awaitClose { registration.remove() }
+    }
+
+    /** Sends a crawl invitation notification to a friend in Firestore */
+    fun sendCrawlInvitation(
+        friendUid: String,
+        currentUid: String,
+        senderName: String,
+        crawlId: String,
+        crawlTitle: String
+    ) {
+        if (friendUid.isBlank()) return
+        val notification = mapOf(
+            "type" to "CRAWL_INVITATION",
+            "fromUserId" to currentUid,
+            "crawlId" to crawlId,
+            "title" to "Crawl Invitation",
+            "message" to "$senderName invited you to join '$crawlTitle'!",
+            "timestamp" to FieldValue.serverTimestamp(),
+            "read" to false
+        )
+        db.collection("users").document(friendUid)
+            .collection("notifications")
+            .add(notification)
+    }
+
+    fun markNotificationRead(uid: String, notificationId: String) {
+        if (uid.isBlank() || notificationId.isBlank()) return
+        db.collection("users").document(uid)
+            .collection("notifications").document(notificationId)
+            .update("read", true)
     }
 
     /** Removes a friend UID from the user's friendIds array in Firestore. */

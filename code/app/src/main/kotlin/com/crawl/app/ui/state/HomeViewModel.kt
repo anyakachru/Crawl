@@ -3,29 +3,82 @@ package com.crawl.app.ui.state
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.crawl.app.data.Crawl
 import com.crawl.app.data.MockData
 import com.crawl.app.data.Review
+import com.crawl.app.data.InAppNotification
+import com.crawl.app.data.UserRepository
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 data class HomeUiState(
     val isHeroDismissed: Boolean = false,
     val trendingCrawls: List<Crawl> = MockData.trendingCrawls(),
     val feedReviews: List<Review> = MockData.reviews,
     val showAddFriendsDialog: Boolean = false,
-    val showCreatePostDialog: Boolean = false
+    val showCreatePostDialog: Boolean = false,
+    val showNotificationsDialog: Boolean = false,
+    val notifications: List<InAppNotification> = emptyList(),
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val userRepository = UserRepository()
+    private val auth = FirebaseAuth.getInstance()
+    private var notifJob: Job? = null
 
     private val _uiState = MutableStateFlow(
         HomeUiState(isHeroDismissed = prefs.getBoolean(KEY_HERO_DISMISSED, false))
     )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    init {
+        startObservingNotifications()
+        auth.addAuthStateListener { startObservingNotifications() }
+    }
+
+    private fun startObservingNotifications() {
+        val uid = auth.currentUser?.uid.orEmpty()
+        notifJob?.cancel()
+        if (uid.isBlank()) {
+            _uiState.value = _uiState.value.copy(notifications = emptyList())
+            return
+        }
+        notifJob = viewModelScope.launch {
+            userRepository.observeNotifications(uid).collect { list ->
+                _uiState.value = _uiState.value.copy(notifications = list)
+            }
+        }
+    }
+
+    fun showNotificationsDialog() {
+        _uiState.value = _uiState.value.copy(showNotificationsDialog = true)
+    }
+
+    fun hideNotificationsDialog() {
+        _uiState.value = _uiState.value.copy(showNotificationsDialog = false)
+    }
+
+    fun markNotificationRead(notificationId: String) {
+        val uid = auth.currentUser?.uid.orEmpty()
+        if (uid.isNotBlank() && notificationId.isNotBlank()) {
+            userRepository.markNotificationRead(uid, notificationId)
+        }
+    }
+
+    fun markAllNotificationsRead() {
+        val uid = auth.currentUser?.uid.orEmpty()
+        if (uid.isBlank()) return
+        _uiState.value.notifications
+            .filter { !it.read }
+            .forEach { userRepository.markNotificationRead(uid, it.id) }
+    }
 
     fun dismissHeroBanner() {
         prefs.edit().putBoolean(KEY_HERO_DISMISSED, true).apply()

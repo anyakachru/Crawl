@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-//
+
 object SharedFeedStore {
     private val _reviews = MutableStateFlow(MockData.reviews)
     val reviews: StateFlow<List<Review>> = _reviews.asStateFlow()
@@ -24,7 +24,9 @@ object SharedFeedStore {
 }
 
 data class HomeUiState(
-    val isHeroDismissed: Boolean = false,
+    // The two banner pages are dismissed separately: X on one page keeps the other.
+    val isPlanBannerDismissed: Boolean = false,
+    val isBuildBannerDismissed: Boolean = false,
     val trendingCrawls: List<Crawl> = MockData.trendingCrawls(),
     val feedReviews: List<Review> = emptyList(),
     val showAddFriendsDialog: Boolean = false,
@@ -35,18 +37,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private val _isHeroDismissed = MutableStateFlow(prefs.getBoolean(KEY_HERO_DISMISSED, false))
+    private val _isPlanBannerDismissed = MutableStateFlow(prefs.getBoolean(KEY_HERO_DISMISSED, false))
+    private val _isBuildBannerDismissed = MutableStateFlow(prefs.getBoolean(KEY_BUILD_BANNER_DISMISSED, false))
     private val _showAddFriendsDialog = MutableStateFlow(false)
     private val _showCreatePostDialog = MutableStateFlow(false)
 
     val uiState: StateFlow<HomeUiState> = combine(
-        _isHeroDismissed,
+        _isPlanBannerDismissed,
+        _isBuildBannerDismissed,
         SharedFeedStore.reviews,
         _showAddFriendsDialog,
         _showCreatePostDialog
-    ) { heroDismissed, reviews, addFriends, createPost ->
+    ) { planDismissed, buildDismissed, reviews, addFriends, createPost ->
         HomeUiState(
-            isHeroDismissed = heroDismissed,
+            isPlanBannerDismissed = planDismissed,
+            isBuildBannerDismissed = buildDismissed,
             trendingCrawls = MockData.trendingCrawls(),
             feedReviews = reviews,
             showAddFriendsDialog = addFriends,
@@ -56,14 +61,22 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = HomeUiState(
-            isHeroDismissed = prefs.getBoolean(KEY_HERO_DISMISSED, false),
+            isPlanBannerDismissed = prefs.getBoolean(KEY_HERO_DISMISSED, false),
+            isBuildBannerDismissed = prefs.getBoolean(KEY_BUILD_BANNER_DISMISSED, false),
             feedReviews = SharedFeedStore.reviews.value
         )
     )
 
-    fun dismissHeroBanner() {
+    /** X on the "Where's the night taking you?" page. */
+    fun dismissPlanBanner() {
         prefs.edit().putBoolean(KEY_HERO_DISMISSED, true).apply()
-        _isHeroDismissed.value = true
+        _isPlanBannerDismissed.value = true
+    }
+
+    /** X on the "Let Crawl build your crawl" page. */
+    fun dismissBuildBanner() {
+        prefs.edit().putBoolean(KEY_BUILD_BANNER_DISMISSED, true).apply()
+        _isBuildBannerDismissed.value = true
     }
 
     fun showAddFriendsDialog() {
@@ -98,6 +111,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         private const val PREFS_NAME = "crawl_prefs"
-        private const val KEY_HERO_DISMISSED = "hero_dismissed"
+        private const val KEY_HERO_DISMISSED = "hero_dismissed" // the Plan a Crawl page
+        private const val KEY_BUILD_BANNER_DISMISSED = "build_banner_dismissed"
     }
 }

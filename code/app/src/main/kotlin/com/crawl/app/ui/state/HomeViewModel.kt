@@ -24,7 +24,9 @@ object SharedFeedStore {
 }
 
 data class HomeUiState(
-    val isHeroDismissed: Boolean = false,
+    // The two banner pages are dismissed separately: X on one page keeps the other.
+    val isPlanBannerDismissed: Boolean = false,
+    val isBuildBannerDismissed: Boolean = false,
     val trendingCrawls: List<Crawl> = MockData.trendingCrawls(),
     val feedReviews: List<Review> = emptyList(),
     val showAddFriendsDialog: Boolean = false,
@@ -61,9 +63,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         )
     )
 
-    fun dismissHeroBanner() {
+    /** X on the "Where's the night taking you?" page. */
+    fun dismissPlanBanner() {
         prefs.edit().putBoolean(KEY_HERO_DISMISSED, true).apply()
-        _isHeroDismissed.value = true
+        _uiState.value = _uiState.value.copy(isPlanBannerDismissed = true)
+    }
+
+    /** X on the "Let Crawl build your crawl" page. */
+    fun dismissBuildBanner() {
+        prefs.edit().putBoolean(KEY_BUILD_BANNER_DISMISSED, true).apply()
+        _uiState.value = _uiState.value.copy(isBuildBannerDismissed = true)
     }
 
     fun showAddFriendsDialog() {
@@ -98,6 +107,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         private const val PREFS_NAME = "crawl_prefs"
-        private const val KEY_HERO_DISMISSED = "hero_dismissed"
+        private const val KEY_HERO_DISMISSED = "hero_dismissed" // the Plan a Crawl page
+        private const val KEY_BUILD_BANNER_DISMISSED = "build_banner_dismissed"
     }
 }

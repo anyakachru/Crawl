@@ -3,6 +3,7 @@ package com.crawl.app.ui.state
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.crawl.app.data.BarSocials
 import com.crawl.app.data.LiveDeal
 import com.crawl.app.data.LiveDealsRepository
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,8 +18,15 @@ import kotlinx.coroutines.flow.stateIn
  */
 class DealsViewModel : ViewModel() {
 
+    private val repository = createRepository()
+
     val liveDeals: StateFlow<List<LiveDeal>> =
-        (createRepository()?.observeDeals() ?: flowOf(emptyList()))
+        (repository?.observeDeals() ?: flowOf(emptyList()))
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Social links for bars, shown on a bar's page when it has no deals. */
+    val barSocials: StateFlow<List<BarSocials>> =
+        (repository?.observeSocials() ?: flowOf(emptyList()))
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private fun createRepository(): LiveDealsRepository? =

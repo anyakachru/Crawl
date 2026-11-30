@@ -92,6 +92,8 @@ import com.crawl.app.ui.components.priceString
 import com.crawl.app.ui.state.BarsViewModel
 import kotlinx.coroutines.launch
 import com.crawl.app.data.nextDealsDay
+import com.crawl.app.data.socialButtons
+import com.crawl.app.data.socialsSearchUrl
 
 /*
  * BarDetailsScreen  (AC-08, AC-09)
@@ -120,6 +122,7 @@ fun BarDetailsScreen(
     onOpenPlanner: () -> Unit,
     modifier: Modifier = Modifier,
     deals: List<Deal> = emptyList(),
+    socials: Map<String, String> = emptyMap(),
     reviews: List<Review> = MockData.reviewsForBar(bar.id),
     communityPhotos: List<BarPhoto> = MockData.photosForBar(bar.id),
 ) {
@@ -196,6 +199,8 @@ fun BarDetailsScreen(
                 DealsSection(
                     deals = deals,
                     closedToday = bar.hours.trim().equals("Closed", ignoreCase = true),
+                    socials = socials,
+                    socialsSearchUrl = socialsSearchUrl(bar),
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
@@ -421,7 +426,13 @@ private fun InfoRow(icon: @Composable () -> Unit, text: String) {
 }
 
 @Composable
-private fun DealsSection(deals: List<Deal>, closedToday: Boolean = false, modifier: Modifier = Modifier) {
+private fun DealsSection(
+    deals: List<Deal>,
+    closedToday: Boolean = false,
+    socials: Map<String, String> = emptyMap(),
+    socialsSearchUrl: String = "",
+    modifier: Modifier = Modifier,
+) {
     // Today's deals on the page; the rest of the week in a pop-up, one section per day.
     var showWeek by rememberSaveable { mutableStateOf(false) }
     val today = remember { LocalDate.now().dayOfWeek }
@@ -434,13 +445,17 @@ private fun DealsSection(deals: List<Deal>, closedToday: Boolean = false, modifi
         if (todaysDeals.isEmpty()) {
             Text(
                 text = when {
-                    closedToday -> "Closed today, so no deals today."
+                    deals.isEmpty() && closedToday -> "Closed today."
                     deals.isEmpty() -> "No deals listed right now."
+                    closedToday -> "Closed today, so no deals today."
                     else -> "No deals today."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (deals.isEmpty()) {
+            SocialsSuggestion(socials = socials, searchUrl = socialsSearchUrl)
         }
         todaysDeals.forEach { deal -> DealCard(deal) }
         nextUp?.let { (day, nextDeals) ->
@@ -486,6 +501,39 @@ private fun DealsSection(deals: List<Deal>, closedToday: Boolean = false, modifi
                 TextButton(onClick = { showWeek = false }) { Text("Close") }
             },
         )
+    }
+}
+
+/** No deals found anywhere: point people to the bar's socials (or a search for them). */
+@Composable
+private fun SocialsSuggestion(socials: Map<String, String>, searchUrl: String) {
+    val context = LocalContext.current
+    val buttons = socialButtons(socials)
+    Text(
+        text = "We recommend checking their Instagram and other socials.",
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (buttons.isEmpty()) {
+            if (searchUrl.isNotBlank()) {
+                OutlinedButton(onClick = { openLink(context, searchUrl) }) { Text("Find their Instagram") }
+            }
+        } else {
+            buttons.forEach { (label, url) ->
+                OutlinedButton(onClick = { openLink(context, url) }) { Text(label) }
+            }
+        }
+    }
+}
+
+private fun openLink(context: Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (e: ActivityNotFoundException) {
+        // No browser or app can open it; nothing else to do
     }
 }
 

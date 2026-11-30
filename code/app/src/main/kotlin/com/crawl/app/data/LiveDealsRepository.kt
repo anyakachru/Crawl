@@ -27,9 +27,29 @@ class LiveDealsRepository(private val db: FirebaseFirestore = Firebase.firestore
         awaitClose { registration.remove() }
     }
 
+    /** Each bar's social links from bar_status (written by the pipeline). */
+    fun observeSocials(): Flow<List<BarSocials>> = callbackFlow {
+        val registration = db.collection("bar_status").addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                Log.w(TAG, "Couldn't load bar socials; keeping what we have", error)
+                return@addSnapshotListener
+            }
+            trySend(snapshot?.documents?.mapNotNull { it.toBarSocials() }.orEmpty())
+        }
+        awaitClose { registration.remove() }
+    }
+
     private companion object {
         const val TAG = "LiveDealsRepository"
     }
+}
+
+private fun DocumentSnapshot.toBarSocials(): BarSocials? {
+    val links = (get("socials") as? Map<*, *>)
+        ?.mapNotNull { (key, value) -> if (key is String && value is String) key to value else null }
+        ?.toMap()
+    if (links.isNullOrEmpty()) return null
+    return BarSocials(barId = id, barName = getString("name").orEmpty(), links = links)
 }
 
 private fun DocumentSnapshot.toLiveDeal(): LiveDeal? {

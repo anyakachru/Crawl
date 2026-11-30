@@ -162,6 +162,7 @@ private fun BarCoverPhoto(bar: Bar, letterStyle: TextStyle, modifier: Modifier =
     val photoUrl by produceState(bar.imageUrls.firstOrNull(), bar.id) {
         value = bar.imageUrls.firstOrNull() ?: loadPhotoUrl(bar.id)
     }
+
     Box(
         modifier = modifier.background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,

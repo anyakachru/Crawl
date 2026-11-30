@@ -47,7 +47,7 @@ fun CrawlPlannerScreen(
 ) {
     val context = LocalContext.current
     val itineraryBars = remember(crawlBarIds, bars) {
-        crawlBarIds.mapNotNull { id -> bars.find { it.id == id } }
+        crawlBarIds.mapNotNull { id -> bars.find { it.id == id } ?: com.crawl.app.data.MockData.getBar(id) }
     }
 
     var stayTimes by remember { mutableStateOf(mapOf<String, Int>()) } // barId -> stay minutes

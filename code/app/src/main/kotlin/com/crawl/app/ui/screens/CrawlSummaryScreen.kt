@@ -29,7 +29,7 @@ fun CrawlSummaryScreen(
 ) {
     val context = LocalContext.current
     val itineraryBars = remember(crawlBarIds, bars) {
-        crawlBarIds.mapNotNull { id -> bars.find { it.id == id } }
+        crawlBarIds.mapNotNull { id -> bars.find { it.id == id } ?: com.crawl.app.data.MockData.getBar(id) }
     }
 
     var completedIndices by rememberSaveable(crawlBarIds) {

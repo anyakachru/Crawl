@@ -9,8 +9,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+import com.crawl.app.data.UserRepository
+
 class AuthViewModel(
-    private val repository: AuthRepository = AuthRepository()
+    private val repository: AuthRepository = AuthRepository(),
+    private val userRepository: UserRepository = UserRepository()
 ) : ViewModel() {
 
     private val _currentUser = MutableStateFlow<FirebaseUser?>(repository.currentUser)
@@ -45,7 +48,13 @@ class AuthViewModel(
             val result = repository.signIn(email, pass)
             _isLoading.value = false
 
-            result.onSuccess {
+            result.onSuccess { user ->
+                userRepository.saveUserProfile(
+                    uid = user.uid,
+                    displayName = user.displayName.orEmpty(),
+                    username = "@" + user.email?.substringBefore("@").orEmpty(),
+                    email = user.email.orEmpty()
+                )
                 onSuccess()
             }.onFailure { e ->
                 _errorMessage.value = e.localizedMessage ?: "Failed to sign in."
@@ -73,16 +82,35 @@ class AuthViewModel(
             return
         }
 
+        val requestedUsername = "@" + email.trim().substringBefore("@")
+
         viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null
-            val result = repository.signUp(email, pass, displayName)
-            _isLoading.value = false
 
-            result.onSuccess {
-                onSuccess()
-            }.onFailure { e ->
-                _errorMessage.value = e.localizedMessage ?: "Failed to create account."
+            userRepository.checkUsernameAvailable(requestedUsername) { isAvailable ->
+                if (!isAvailable) {
+                    _isLoading.value = false
+                    _errorMessage.value = "Username $requestedUsername is already registered by another account."
+                    return@checkUsernameAvailable
+                }
+
+                viewModelScope.launch {
+                    val result = repository.signUp(email, pass, displayName)
+                    _isLoading.value = false
+
+                    result.onSuccess { user ->
+                        userRepository.saveUserProfile(
+                            uid = user.uid,
+                            displayName = displayName.orEmpty(),
+                            username = requestedUsername,
+                            email = user.email.orEmpty()
+                        )
+                        onSuccess()
+                    }.onFailure { e ->
+                        _errorMessage.value = e.localizedMessage ?: "Failed to create account."
+                    }
+                }
             }
         }
     }

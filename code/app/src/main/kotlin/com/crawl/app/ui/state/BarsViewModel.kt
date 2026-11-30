@@ -524,6 +524,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     fun loadCrawl(crawlId: String) {
         val crawl = _savedCrawls.value.find { it.id == crawlId }
             ?: MockData.savedCrawls().find { it.id == crawlId }
+            ?: MockData.getCrawl(crawlId)
         if (crawl != null) {
             _crawlBarIds.value = crawl.stops.map { it.barId }
         }

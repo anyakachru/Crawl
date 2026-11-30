@@ -123,7 +123,7 @@ fun CrawlNavHost(
                 bars = bars,
                 onBarClick = openBar,
                 showGoogleMap = barsViewModel.isUsingLiveData,
-                crawlBars = crawlBarIds.mapNotNull { id -> bars.find { it.id == id } },
+                crawlBars = crawlBarIds.mapNotNull { id -> bars.find { it.id == id } ?: com.crawl.app.data.MockData.getBar(id) },
                 onOpenPlanner = { navController.navigate(Routes.CRAWL_PLANNER) },
                 onAddToCrawl = barsViewModel::addToCrawl,
                 onRemoveFromCrawl = barsViewModel::removeFromCrawl,
@@ -164,7 +164,7 @@ fun CrawlNavHost(
             }
             val activeCrawl = androidx.compose.runtime.remember(crawlId, savedCrawls) {
                 if (crawlId.isNullOrBlank()) null
-                else savedCrawls.find { it.id == crawlId } ?: com.crawl.app.data.MockData.savedCrawls().find { it.id == crawlId }
+                else savedCrawls.find { it.id == crawlId } ?: com.crawl.app.data.MockData.getCrawl(crawlId)
             }
             CrawlPlannerScreen(
                 bars = bars,
@@ -181,8 +181,11 @@ fun CrawlNavHost(
                         barsViewModel.requestStartCrawl()
                     }
                     navController.navigate(Routes.MAP) {
-                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
                         launchSingleTop = true
+                        restoreState = true
                     }
                 },
                 onViewSummaryClicked = {

@@ -13,6 +13,9 @@ load_dotenv(PIPELINE_DIR / ".env")
 GOOGLE_PLACES_API_KEY = os.getenv("GOOGLE_PLACES_API_KEY", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+# Model for Gemini's Google searches (when a bar's website has no deals). Google only lets
+# Gemini 3 models search on a billing-enabled API key; on the free tier every search fails (429).
+GEMINI_SEARCH_MODEL = os.getenv("GEMINI_SEARCH_MODEL", GEMINI_MODEL)
 
 # Firebase service-account key (secret! gitignored). Download from Firebase console.
 FIREBASE_KEY_PATH = PIPELINE_DIR / os.getenv("FIREBASE_KEY_PATH", "firebase-key.json")
@@ -27,6 +30,12 @@ OUTPUT_PATH = PIPELINE_DIR / "output" / "deals.json"  # final result the app rea
 SEARCH_CENTER = (43.0740, -89.3965)   # (latitude, longitude)
 SEARCH_RADIUS_MILES = 3.0
 MAX_PLACES_SEARCHES = 40              # most Google searches per run (every search is billed)
+
+# Google sometimes lists an old or wrong website for a bar. Put the real one here
+# (the bar's name, or a distinctive part of it -> its real website).
+WEBSITE_FIXES = {
+    "Kollege Klub": "https://kkwisconsin.com/",
+}
 
 # Be polite to bar websites
 USER_AGENT = "CrawlAppBot/1.0 (UW-Madison CS407 student project)"
@@ -48,7 +57,7 @@ GEMINI_PICKS_LINKS = True            # 1) Gemini looks at every link on the home
 GEMINI_WEB_SEARCH = True             # 2) still nothing? Gemini searches Google for the bar's specials pages
 MAX_PICKED_LINKS = 5                 # pages Gemini may pick from the homepage
 MAX_SEARCH_RESULTS = 4               # pages read from the Google search
-SEARCH_VERSION = "1"                 # bump if you change the link-picking or search prompts                    # bump if you change the image-transcription prompt
+SEARCH_VERSION = "2"                 # bump if you change the link-picking or search prompts                    # bump if you change the image-transcription prompt
 LLM_TIMEOUT_SECONDS = 180            # newer models can take a while to answer
 LLM_SECONDS_BETWEEN_CALLS = 4.0      # space out Gemini calls to stay under free-tier limits
 

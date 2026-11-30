@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAPhoto
@@ -73,7 +76,7 @@ fun HomeScreen(
     onBarClick: (barId: String) -> Unit,
     onCrawlClick: (crawlId: String) -> Unit,
     onStartCrawlClick: () -> Unit,
-    onAddFriendsClick: () -> Unit = {},
+    onBuildCrawlClick: () -> Unit = {},
     onOpenCamera: () -> Unit = {},
     modifier: Modifier = Modifier,
     homeViewModel: HomeViewModel = viewModel(),
@@ -112,6 +115,7 @@ fun HomeScreen(
                 HeroBanner(
                     userName = firstName,
                     onStartCrawlClick = onStartCrawlClick,
+                    onBuildCrawlClick = onBuildCrawlClick,
                     onDismiss = {
                         homeViewModel.dismissHeroBanner()
                     },
@@ -352,8 +356,102 @@ private fun CreatePostDialog(
     )
 }
 
+/**
+ * The top-of-Home banner. Swipe right for page 2, "Let Crawl build your crawl",
+ * which opens the Build Crawl screen. The X hides the whole banner.
+ */
 @Composable
 private fun HeroBanner(
+    userName: String,
+    onStartCrawlClick: () -> Unit,
+    onBuildCrawlClick: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val pagerState = rememberPagerState(pageCount = { 2 })
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        HorizontalPager(state = pagerState, verticalAlignment = Alignment.Top) { page ->
+            when (page) {
+                0 -> PlanCrawlCard(userName, onStartCrawlClick, onDismiss)
+                else -> BuildCrawlCard(onBuildCrawlClick, onDismiss)
+            }
+        }
+        // Page dots, so people know they can swipe.
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(pagerState.pageCount) { index ->
+                val selected = pagerState.currentPage == index
+                Box(
+                    Modifier
+                        .size(if (selected) 8.dp else 6.dp)
+                        .clip(CircleShape)
+                        .background(
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = if (selected) 0.8f else 0.3f)
+                        )
+                )
+            }
+        }
+    }
+}
+
+/** Page 2 of the banner: opens "Build my crawl". Same layout as page 1 so the pages are the same height. */
+@Composable
+private fun BuildCrawlCard(onBuildCrawlClick: () -> Unit, onDismiss: () -> Unit) {
+    val gradient = Brush.linearGradient(
+        listOf(MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.primary)
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(gradient)
+            .padding(22.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(shape = RoundedCornerShape(50), color = Color.Black.copy(alpha = 0.2f)) {
+                    Text(
+                        text = "🪄 New",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
+                    Icon(imageVector = Icons.Default.Close, contentDescription = "Dismiss", tint = Color.White)
+                }
+            }
+            Text(
+                text = "Let Crawl build your crawl",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+            )
+            Text(
+                text = "Pick how many bars, the vibe, and where you're starting. We'll plan the route.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.9f),
+            )
+            Spacer(Modifier.height(4.dp))
+            Button(
+                onClick = onBuildCrawlClick,
+                colors = ButtonDefaults.buttonColors(containerColor = AccentGold, contentColor = Color.Black),
+                shape = RoundedCornerShape(50),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+            ) {
+                Text("🪄 Build my crawl", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+        }
+    }
+}
+
+/** Page 1 of the banner: the original "Plan a Crawl" card. */
+@Composable
+private fun PlanCrawlCard(
     userName: String,
     onStartCrawlClick: () -> Unit,
     onDismiss: () -> Unit,

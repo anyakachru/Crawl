@@ -530,6 +530,15 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Replaces the crawl with these bars, in order (from "Build my crawl").
+     * Anything that was running is reset to planning.
+     */
+    fun replaceCrawl(barIds: List<String>) {
+        _crawlBarIds.value = barIds.distinct()
+        _crawlStatus.value = CrawlProgress.Planning
+    }
+
     fun clearCrawl() {
         _crawlBarIds.value = emptyList()
     }

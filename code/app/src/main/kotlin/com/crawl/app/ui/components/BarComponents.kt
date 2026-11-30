@@ -157,8 +157,10 @@ fun BarImagePlaceholder(bar: Bar, modifier: Modifier = Modifier, height: Dp = 12
 @Composable
 private fun BarCoverPhoto(bar: Bar, letterStyle: TextStyle, modifier: Modifier = Modifier) {
     val loadPhotoUrl = LocalBarPhotoLoader.current
+    // Reloads when the bar changes (e.g. the planner's first stop is reordered);
+    // without resetting `value`, the old bar's photo would stay.
     val photoUrl by produceState(bar.imageUrls.firstOrNull(), bar.id) {
-        if (value == null) value = loadPhotoUrl(bar.id)
+        value = bar.imageUrls.firstOrNull() ?: loadPhotoUrl(bar.id)
     }
 
     Box(

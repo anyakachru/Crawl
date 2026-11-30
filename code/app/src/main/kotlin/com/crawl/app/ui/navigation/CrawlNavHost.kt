@@ -13,8 +13,11 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import androidx.compose.runtime.remember
+import com.crawl.app.data.BarCategory
 import com.crawl.app.data.metersFromBar
 import com.crawl.app.data.rememberCurrentLocation
+import com.crawl.app.ui.screens.BuildCrawlScreen
 import com.crawl.app.data.dealsForBar
 import com.crawl.app.ui.screens.BarDetailsScreen
 import com.crawl.app.ui.screens.BrowseScreen
@@ -78,8 +81,31 @@ fun CrawlNavHost(
                     navController.navigate(Routes.crawlPlanner(id))
                 },
                 onStartCrawlClick = { navController.navigate(Routes.CRAWL_PLANNER) },
-                onAddFriendsClick = { navController.navigate(Routes.FRIENDS) },
+                onBuildCrawlClick = { navController.navigate(Routes.BUILD_CRAWL) },
                 onOpenCamera = { navController.navigate(Routes.CAMERA) },
+            )
+        }
+
+        composable(Routes.BUILD_CRAWL) {
+            // Bars with a deal today count as "Happy Hour" even if we never tagged them.
+            val barsWithDealsToday = remember(bars, liveDeals) {
+                bars.filter { dealsForBar(it, liveDeals).isNotEmpty() }.map { it.id }.toSet()
+            }
+            BuildCrawlScreen(
+                bars = bars,
+                onBack = { navController.popBackStack() },
+                onBarClick = openBar,
+                onUseCrawl = { barIds ->
+                    barsViewModel.replaceCrawl(barIds)
+                    navController.navigate(Routes.CRAWL_PLANNER) {
+                        popUpTo(Routes.HOME) // Back from the planner goes Home, not to the builder
+                    }
+                },
+                vibesOf = { bar ->
+                    bar.categories.toSet() + if (bar.id in barsWithDealsToday) setOf(BarCategory.HAPPY_HOUR) else emptySet()
+                },
+                hasCurrentCrawl = crawlBarIds.isNotEmpty(),
+                loadPhotoUrl = barsViewModel::loadCoverPhotoUrl,
             )
         }
 

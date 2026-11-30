@@ -156,7 +156,7 @@ fun HomeScreen(
                     modifier = Modifier.weight(1f),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { onAddFriendsClick() }) {
+                    TextButton(onClick = { homeViewModel.showAddFriendsDialog() }) {
                         Text("+ Add Friends", color = MaterialTheme.colorScheme.secondary)
                     }
                     Button(

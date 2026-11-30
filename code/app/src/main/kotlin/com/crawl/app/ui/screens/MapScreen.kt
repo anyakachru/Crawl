@@ -85,7 +85,9 @@ import com.crawl.app.data.WalkingRouteClient
 import com.crawl.app.ui.components.BarImagePlaceholder
 import com.crawl.app.ui.components.CrowdBadge
 import com.crawl.app.ui.components.RatingRow
-import com.crawl.app.ui.components.crowdColor
+import com.crawl.app.ui.components.NO_CROWD_DATA_COLOR
+import com.crawl.app.ui.components.crowdPinColor
+import com.crawl.app.ui.components.crowdPinLabel
 import com.crawl.app.ui.components.priceString
 import com.cs407.crawl.BuildConfig
 import com.google.android.gms.maps.CameraUpdateFactory
@@ -488,7 +490,7 @@ private fun GoogleBarMap(
                     val isSelected = bar.id == selectedBarId || bar.id == currentStopBarId
                     val stopNumber = stopNumbers[bar.id]
                     MarkerComposable(
-                        bar.id, isSelected, bar.crowdLevel, stopNumber ?: 0, showLabels, isDarkTheme,
+                        bar.id, isSelected, bar.crowdLevel, bar.hasCrowdData, stopNumber ?: 0, showLabels, isDarkTheme,
                         state = remember(position) { MarkerState(position) },
                         title = bar.name,
                         anchor = Offset(0.5f, 1f),
@@ -500,7 +502,7 @@ private fun GoogleBarMap(
                     ) {
                         BarPin(
                             name = bar.name,
-                            dotColor = if (stopNumber != null) MaterialTheme.colorScheme.primary else crowdColor(bar.crowdLevel),
+                            dotColor = if (stopNumber != null) MaterialTheme.colorScheme.primary else crowdPinColor(bar),
                             stopNumber = stopNumber,
                             isSelected = isSelected,
                             showLabel = showLabels || isSelected,
@@ -545,8 +547,9 @@ private fun ZoomButton(icon: ImageVector, description: String, onClick: () -> Un
 }
 
 /**
- * The pin drawn for each bar: a name tag above a colored dot. The dot is the
- * crowd color normally, or a numbered stop in My Crawl mode.
+ * The pin drawn for each bar: a name tag above a colored dot. The dot shows how
+ * busy the bar is from real users (white / green / yellow / red, see crowdPinColor),
+ * or a numbered stop in My Crawl mode.
  */
 @Composable
 private fun BarPin(
@@ -586,8 +589,17 @@ private fun BarPin(
             modifier = Modifier
                 .size(dotSize)
                 .background(dotColor, CircleShape)
-                // Outline follows the theme: dark gray on the dark map, white on the light map.
-                .border(2.5.dp, if (isDarkTheme) PIN_OUTLINE_DARK else Color.White, CircleShape),
+                // Outline follows the theme: dark gray on the dark map, white on the light map
+                // (gray for white "no data" pins so they don't disappear on the light map).
+                .border(
+                    2.5.dp,
+                    when {
+                        isDarkTheme -> PIN_OUTLINE_DARK
+                        dotColor == NO_CROWD_DATA_COLOR -> Color.Gray
+                        else -> Color.White
+                    },
+                    CircleShape,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             if (stopNumber != null) {
@@ -691,14 +703,14 @@ private fun StandInMap(
                         .semantics {
                             contentDescription = buildString {
                                 if (stopNumber != null) append("Stop $stopNumber, ")
-                                append("${bar.name}, ${bar.crowdLevel.label} crowd")
+                                append("${bar.name}, ${crowdPinLabel(bar)}")
                             }
                         }
                         .clickable { onPinClick(bar.id) },
                 ) {
                     BarPin(
                         name = bar.name,
-                        dotColor = if (stopNumber != null) MaterialTheme.colorScheme.primary else crowdColor(bar.crowdLevel),
+                        dotColor = if (stopNumber != null) MaterialTheme.colorScheme.primary else crowdPinColor(bar),
                         stopNumber = stopNumber,
                         isSelected = bar.id == selectedBarId || bar.id == currentStopBarId,
                         showLabel = bar.id == selectedBarId,
@@ -1007,7 +1019,7 @@ private fun BarPreviewCard(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     RatingRow(bar.rating, bar.reviewCount)
-                    CrowdBadge(bar.crowdLevel, bar.waitMinutes)
+                    CrowdBadge(bar)
                 }
                 IconButton(onClick = onToggleFavorite, modifier = Modifier.size(48.dp)) {
                     Icon(

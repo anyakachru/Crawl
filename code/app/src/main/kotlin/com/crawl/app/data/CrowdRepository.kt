@@ -2,12 +2,15 @@ package com.crawl.app.data
 
 import android.util.Log
 import com.google.firebase.Firebase
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import java.util.Date
 
 /**
  * Data structure for crowd reports in Firestore collection "crowd_reports".
@@ -90,6 +93,40 @@ class CrowdRepository(
             trySend(latestOverrides)
         }
 
+        awaitClose { registration.remove() }
+    }
+
+    /**
+     * Every crowd report from the last REPORT_EXPIRES_MS, live. Reports that age
+     * out while we're listening are dropped by crowdLevelFromReports().
+     */
+    fun observeRecentReports(): Flow<List<LiveCrowdReport>> = callbackFlow {
+        val since = Timestamp(Date(System.currentTimeMillis() - REPORT_EXPIRES_MS))
+        val registration = db.collection("crowd_reports")
+            .whereGreaterThan("timestamp", since)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "Error observing recent crowd reports", error)
+                    return@addSnapshotListener
+                }
+                val reports = snapshot?.documents.orEmpty().mapNotNull { doc ->
+                    val barId = doc.getString("bar_id") ?: return@mapNotNull null
+                    val level = doc.getString("level")
+                        ?.let { runCatching { CrowdLevel.valueOf(it) }.getOrNull() }
+                        ?: return@mapNotNull null
+                    // Our own report shows up before the server stamps it, so use the estimate.
+                    val time = doc.getTimestamp("timestamp", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        ?: return@mapNotNull null
+                    LiveCrowdReport(
+                        barId = barId,
+                        userId = doc.getString("user_id").orEmpty(),
+                        level = level,
+                        waitMinutes = doc.getLong("wait_minutes")?.toInt() ?: 0,
+                        timestamp = time.toDate().time,
+                    )
+                }
+                trySend(reports)
+            }
         awaitClose { registration.remove() }
     }
 

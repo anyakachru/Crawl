@@ -157,6 +157,7 @@ class PlacesBarSource(context: Context, apiKey: String) : BarSource {
             popularDrinks = mock?.popularDrinks.orEmpty(),
             description = mock?.description.orEmpty(),
             isFeatured = mock?.isFeatured ?: false,
+            presenceRadiusMeters = mock?.presenceRadiusMeters ?: DEFAULT_PRESENCE_RADIUS_METERS,
         )
     }
 

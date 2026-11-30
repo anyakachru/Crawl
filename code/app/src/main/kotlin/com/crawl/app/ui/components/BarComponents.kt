@@ -53,10 +53,45 @@ fun crowdColor(level: CrowdLevel): Color = when (level) {
     CrowdLevel.HIGH -> Color(0xFFC62828)
 }
 
+/** Pin fill for a bar nobody is checked in at yet. */
+val NO_CROWD_DATA_COLOR = Color.White
+
+/**
+ * Map pin color from real crowd data (check-ins + recent reports, see BarsViewModel):
+ * white = no data yet, then green / yellow / red. Never uses mock crowd levels.
+ */
+fun crowdPinColor(bar: Bar): Color =
+    if (bar.hasCrowdData) crowdColor(bar.crowdLevel) else NO_CROWD_DATA_COLOR
+
+/** Where a bar's crowd level came from, e.g. "6 here · 2 reports". */
+fun crowdSourceText(bar: Bar): String = listOfNotNull(
+    bar.peopleHere.takeIf { it > 0 }?.let { "$it here" },
+    bar.recentReports.takeIf { it > 0 }?.let { if (it == 1) "1 report" else "$it reports" },
+).joinToString(" · ")
+
+/** Screen-reader text matching crowdPinColor(). */
+fun crowdPinLabel(bar: Bar): String =
+    if (bar.hasCrowdData) "${bar.crowdLevel.label} crowd, ${crowdSourceText(bar)}" else "no crowd data yet"
+
 fun priceString(level: Int): String = "$".repeat(level.coerceIn(1, 3))
+
+/**
+ * The "Medium · 6 here · 2 reports" chip for a bar. Shows nothing without real
+ * crowd data (same rule as the white map pin), so we never show a guess.
+ */
+@Composable
+fun CrowdBadge(bar: Bar, modifier: Modifier = Modifier) {
+    if (!bar.hasCrowdData) return
+    CrowdChip(bar.crowdLevel, crowdSourceText(bar), modifier)
+}
 
 @Composable
 fun CrowdBadge(level: CrowdLevel, waitMinutes: Int, modifier: Modifier = Modifier) {
+    CrowdChip(level, if (waitMinutes <= 0) "No line" else "~$waitMinutes min", modifier)
+}
+
+@Composable
+private fun CrowdChip(level: CrowdLevel, detail: String, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))
@@ -71,9 +106,8 @@ fun CrowdBadge(level: CrowdLevel, waitMinutes: Int, modifier: Modifier = Modifie
                 .background(crowdColor(level))
         )
         Spacer(Modifier.width(6.dp))
-        val wait = if (waitMinutes <= 0) "No line" else "~$waitMinutes min"
         Text(
-            text = "${level.label} · $wait",
+            text = "${level.label} · $detail",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -170,7 +204,7 @@ fun FeaturedBarCard(bar: Bar, onClick: () -> Unit, modifier: Modifier = Modifier
                 overflow = TextOverflow.Ellipsis,
             )
             RatingRow(bar.rating, bar.reviewCount)
-            CrowdBadge(bar.crowdLevel, bar.waitMinutes)
+            CrowdBadge(bar)
         }
     }
 }
@@ -228,7 +262,7 @@ fun BarListCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    CrowdBadge(bar.crowdLevel, bar.waitMinutes)
+                    CrowdBadge(bar)
                     if (topDeal != null) {
                         Text(
                             text = "🔥 $topDeal",

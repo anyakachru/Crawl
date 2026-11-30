@@ -4,16 +4,25 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
 import com.crawl.app.data.hasLocationPermission
+import com.crawl.app.data.rememberCurrentLocation
 import com.crawl.app.ui.navigation.CrawlBottomBar
 import com.crawl.app.ui.navigation.CrawlNavHost
 import com.crawl.app.ui.state.BarsViewModel
@@ -34,6 +43,19 @@ fun CrawlApp(
     // Ask for location once, so the bar list shows bars near the user and the
     // Map can show where you are. If they say no, the app shows downtown Madison bars.
     AskForLocationPermission(onGranted = barsViewModel::refreshBars)
+
+    // Automatic check-ins (BarPresence.kt): ask once, then feed GPS to the
+    // view model while the app is on screen. Never runs in the background.
+    val shareCheckIns by barsViewModel.shareCheckIns.collectAsState()
+    if (shareCheckIns == null) {
+        CheckInConsentDialog(onAnswer = barsViewModel::setShareCheckIns)
+    }
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val appOnScreen = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    val location = rememberCurrentLocation(enabled = shareCheckIns == true && appOnScreen)
+    LaunchedEffect(location) {
+        location?.let { barsViewModel.onUserLocation(it.latitude, it.longitude) }
+    }
 
     Scaffold(
         bottomBar = { CrawlBottomBar(navController) },
@@ -80,4 +102,26 @@ private fun AskForLocationPermission(onGranted: () -> Unit) {
             )
         }
     }
+}
+/*
+ * Asked once on first launch. The answer is saved, and the user can change it
+ * any time with the "Share Bar Check-ins" switch on the Profile screen.
+ * Keep this text in line with what the Terms of Service / Privacy Policy say.
+ */
+@Composable
+private fun CheckInConsentDialog(onAnswer: (Boolean) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { }, // must pick one
+        title = { Text("Help show how busy bars are?") },
+        text = {
+            Text(
+                "While Crawl is open, it can notice when you're at a bar and anonymously " +
+                    "add you to that bar's crowd count. Only the bar is shared, never your " +
+                    "exact location, and you're removed when you leave. You can turn this " +
+                    "off any time in Profile settings."
+            )
+        },
+        confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text("Share") } },
+        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text("No thanks") } },
+    )
 }

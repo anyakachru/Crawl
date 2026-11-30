@@ -53,6 +53,16 @@ data class Bar(
     val description: String,
     val imageUrls: List<String> = emptyList(), // empty -> UI shows placeholder
     val isFeatured: Boolean = false,
+    // How close (meters) a user has to be to count as "at" this bar. Bigger bars
+    // or ones with patios can use a bigger circle. See BarPresence.kt.
+    val presenceRadiusMeters: Int = DEFAULT_PRESENCE_RADIUS_METERS,
+    // How many app users are checked in here right now (0 if none / unknown).
+    val peopleHere: Int = 0,
+    // How many users tapped "Report Crowd" here in the last hour.
+    val recentReports: Int = 0,
+    // False = nobody is checked in and nobody reported, so crowdLevel is meaningless:
+    // the map pin is white and the crowd badge is hidden.
+    val hasCrowdData: Boolean = false,
 )
 
 data class Deal(

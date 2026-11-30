@@ -17,6 +17,16 @@ import com.crawl.app.data.CrowdRepository
 import com.crawl.app.data.MockBarSource
 import com.crawl.app.data.MockData
 import com.crawl.app.data.PlacesBarSource
+import com.crawl.app.data.PresenceAction
+import com.crawl.app.data.PresenceRepository
+import com.crawl.app.data.PresenceTracker
+import com.crawl.app.data.barUserIsAt
+import com.crawl.app.data.LiveCrowdReport
+import com.crawl.app.data.canReportCrowdAt
+import com.crawl.app.data.combinedCrowdLevel
+import com.crawl.app.data.crowdLevelFromReports
+import com.crawl.app.data.recentReportCount
+import com.crawl.app.data.headcountsByBar
 import com.crawl.app.data.UserRepository
 import com.cs407.crawl.BuildConfig
 import kotlinx.coroutines.CancellationException
@@ -25,7 +35,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -62,6 +74,8 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     private val crowdRepository = CrowdRepository()
     private val authRepository = AuthRepository()
     private val crawlRepository = CrawlRepository()
+    private val presenceRepository = PresenceRepository()
+    private val presenceTracker = PresenceTracker()
 
     private var favoritesJob: Job? = null
     private var crawlsJob: Job? = null
@@ -69,20 +83,57 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     // Base bar data from Places or MockData
     private val _baseBars = MutableStateFlow(MockData.bars)
 
-    // Real-time crowd overrides from Firestore
-    private val _crowdOverrides = MutableStateFlow<Map<String, Pair<CrowdLevel, Int>>>(emptyMap())
+    // "Report Crowd" taps from the last hour, from Firestore.
+    private val _recentReports = MutableStateFlow<List<LiveCrowdReport>>(emptyList())
 
-    // Combined public bars StateFlow so Places loads never overwrite crowd reports
-    val bars: StateFlow<List<Bar>> = combine(_baseBars, _crowdOverrides) { baseBars, overrides ->
+    // Automatic check-ins from Firestore: (barId, lastSeenMillis), one per user. See BarPresence.kt.
+    private val _checkIns = MutableStateFlow<List<Pair<String, Long>>>(emptyList())
+
+    // Ticks once a minute so check-ins that went stale stop being counted
+    // even when nothing new arrives from Firestore.
+    private val minuteTicker = flow {
+        while (true) {
+            emit(System.currentTimeMillis())
+            delay(60_000)
+        }
+    }
+
+    /** Everything live we know about each bar's crowd, refreshed every minute so old data ages out. */
+    private data class LiveCrowd(
+        val headcounts: Map<String, Int>,
+        val reportsByBar: Map<String, List<LiveCrowdReport>>,
+        val now: Long,
+    )
+
+    private val liveCrowd: StateFlow<LiveCrowd> =
+        combine(_checkIns, _recentReports, minuteTicker) { checkIns, reports, now ->
+            LiveCrowd(headcountsByBar(checkIns, now), reports.groupBy { it.barId }, now)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, LiveCrowd(emptyMap(), emptyMap(), 0L))
+
+    // Combined public bars StateFlow so Places loads never overwrite crowd data.
+    // Crowd level comes ONLY from real users: check-ins and recent "Report Crowd"
+    // taps (never mock data). With neither, the pin is white and the badge is hidden.
+    val bars: StateFlow<List<Bar>> = combine(_baseBars, liveCrowd) { baseBars, live ->
         baseBars.map { bar ->
-            val override = overrides[bar.id]
-            if (override != null) {
-                bar.copy(crowdLevel = override.first, waitMinutes = override.second)
-            } else {
-                bar
-            }
+            val people = live.headcounts[bar.id] ?: 0
+            val reports = live.reportsByBar[bar.id].orEmpty()
+            val level = combinedCrowdLevel(people, crowdLevelFromReports(reports, live.now))
+            bar.copy(
+                peopleHere = people,
+                recentReports = recentReportCount(reports, live.now),
+                hasCrowdData = level != null,
+                crowdLevel = level ?: CrowdLevel.LOW,
+                waitMinutes = level?.let(::estimatedWaitMinutes) ?: 0,
+            )
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, MockData.bars)
+
+    // Whether the user agreed to share automatic check-ins. null = we haven't asked yet.
+    private val checkInPrefs = application.getSharedPreferences("crawl_settings", android.content.Context.MODE_PRIVATE)
+    private val _shareCheckIns = MutableStateFlow(
+        if (checkInPrefs.contains(KEY_SHARE_CHECK_INS)) checkInPrefs.getBoolean(KEY_SHARE_CHECK_INS, false) else null
+    )
+    val shareCheckIns: StateFlow<Boolean?> = _shareCheckIns.asStateFlow()
 
     private val _favoriteBarIds = MutableStateFlow<Set<String>>(emptySet())
     val favoriteBarIds: StateFlow<Set<String>> = _favoriteBarIds.asStateFlow()
@@ -113,6 +164,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         _savedCrawls.value = loadLocalCrawls(currentUid)
         refreshBars()
         observeAuthAndFavorites()
+        observeCheckIns()
         observeCrowdReports()
     }
 
@@ -208,9 +260,39 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun observeCrowdReports() {
         viewModelScope.launch {
-            crowdRepository.observeLatestCrowdReports().collect { overrides ->
-                _crowdOverrides.value = overrides
-            }
+            crowdRepository.observeRecentReports().collect { _recentReports.value = it }
+        }
+    }
+
+    private fun observeCheckIns() {
+        viewModelScope.launch {
+            presenceRepository.observeCheckIns().collect { _checkIns.value = it }
+        }
+    }
+
+    /** The user answered the check-in prompt or flipped the switch in Profile settings. */
+    fun setShareCheckIns(share: Boolean) {
+        checkInPrefs.edit().putBoolean(KEY_SHARE_CHECK_INS, share).apply()
+        _shareCheckIns.value = share
+        if (!share) {
+            authRepository.currentUser?.uid?.let(presenceRepository::checkOut)
+            presenceTracker.reset()
+        }
+    }
+
+    /**
+     * Called with each new GPS fix while the app is open and sharing is on.
+     * Checks the user in at a bar after they've been inside its circle a few
+     * minutes, and out again when they leave. Signed-out users aren't counted.
+     */
+    fun onUserLocation(lat: Double, lng: Double) {
+        if (_shareCheckIns.value != true) return
+        val uid = authRepository.currentUser?.uid ?: return
+        val barId = barUserIsAt(lat, lng, _baseBars.value, presenceTracker.checkedInBarId)
+        when (val action = presenceTracker.onLocation(barId, System.currentTimeMillis())) {
+            is PresenceAction.CheckIn -> presenceRepository.checkIn(uid, action.barId)
+            PresenceAction.CheckOut -> presenceRepository.checkOut(uid)
+            PresenceAction.Nothing -> Unit
         }
     }
 
@@ -240,12 +322,19 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Called from the Report Crowd dialog. Updates Firestore & local overrides. */
-    fun reportCrowd(barId: String, level: CrowdLevel) {
-        val waitMinutes = estimatedWaitMinutes(level)
-        _crowdOverrides.update { current ->
-            current + (barId to Pair(level, waitMinutes))
+    /**
+     * Called from the Report Crowd dialog on Bar Details. Saved to Firestore
+     * ("crowd_reports"); it counts toward the bar's crowd level for an hour
+     * (see crowdLevelFromReports). The screen updates as soon as Firestore echoes it back.
+     */
+    fun reportCrowd(barId: String, level: CrowdLevel, lat: Double, lng: Double) {
+        // The button is already disabled when you're too far, this is a safety net.
+        val bar = getBar(barId) ?: return
+        if (!canReportCrowdAt(lat, lng, bar)) {
+            Log.w(TAG, "Ignored crowd report for $barId: user isn't at the bar")
+            return
         }
+        val waitMinutes = estimatedWaitMinutes(level)
         val uid = authRepository.currentUser?.uid.orEmpty()
         crowdRepository.submitReport(barId, level, waitMinutes, uid)
     }
@@ -457,6 +546,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         private const val TAG = "BarsViewModel"
+        private const val KEY_SHARE_CHECK_INS = "share_check_ins"
 
         /** Rough line wait to show after a crowd report. */
         fun estimatedWaitMinutes(level: CrowdLevel): Int = when (level) {

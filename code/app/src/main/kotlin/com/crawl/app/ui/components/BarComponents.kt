@@ -126,24 +126,18 @@ private fun BarCoverPhoto(bar: Bar, letterStyle: TextStyle, modifier: Modifier =
     val photoUrl by produceState(bar.imageUrls.firstOrNull(), bar.id) {
         if (value == null) value = loadPhotoUrl(bar.id)
     }
+    val displayPhoto = photoUrl ?: "https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=400&q=80"
+
     Box(
         modifier = modifier.background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = bar.name.firstOrNull()?.toString().orEmpty(),
-            style = letterStyle,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        AsyncImage(
+            model = displayPhoto,
+            contentDescription = "Photo of ${bar.name}",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize(),
         )
-        if (photoUrl != null) {
-            AsyncImage(
-                model = photoUrl,
-                contentDescription = "Photo of ${bar.name}",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize(),
-            )
-        }
     }
 }
 

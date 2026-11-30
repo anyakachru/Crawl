@@ -24,12 +24,15 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.crawl.app.ui.state.CameraViewModel
 import java.io.File
 
 @Composable
 fun CameraScreen(
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    cameraViewModel: CameraViewModel = viewModel()
 ) {
     var hasCameraPermission by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -43,7 +46,7 @@ fun CameraScreen(
     }
 
     if (hasCameraPermission) {
-        CameraPreviewContent(onBack = onBack)
+        CameraPreviewContent(onBack = onBack, cameraViewModel = cameraViewModel)
     } else {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -57,7 +60,8 @@ fun CameraScreen(
 // Camera capture and log logic generated with assistance from Gemini.
 @Composable
 fun CameraPreviewContent(
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    cameraViewModel: CameraViewModel = viewModel()
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -171,6 +175,7 @@ fun CameraPreviewContent(
 
         // Photo Preview Dialog Popup
         if (capturedUri != null) {
+            var caption by remember { mutableStateOf("Captured on Crawl 🍻") }
             AlertDialog(
                 onDismissRequest = { capturedUri = null },
                 title = { Text("Photo Captured!") },
@@ -184,18 +189,26 @@ fun CameraPreviewContent(
                             contentDescription = "Captured photo",
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(260.dp)
+                                .height(220.dp)
                                 .clip(RoundedCornerShape(12.dp)),
                             contentScale = ContentScale.Crop
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = caption,
+                            onValueChange = { caption = it },
+                            label = { Text("Add a caption") },
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 },
                 confirmButton = {
-                    Button(onClick = { capturedUri = null }) {
-                        Text("Keep Photo")
-                        // TODO: implement photo saving or post to feed. After hitting post,
-                        // user should be brought to that post in their feed or a place the
-                        // photo is saved to that they can view.
+                    Button(onClick = {
+                        cameraViewModel.addPhotoPost(capturedUri.toString(), caption)
+                        capturedUri = null
+                        onBack()
+                    }) {
+                        Text("Post to Feed")
                     }
                 },
                 dismissButton = {

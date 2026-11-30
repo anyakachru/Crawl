@@ -3,19 +3,32 @@ package com.crawl.app.ui.state
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.crawl.app.data.Crawl
 import com.crawl.app.data.MockData
 import com.crawl.app.data.Review
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+
+object SharedFeedStore {
+    private val _reviews = MutableStateFlow(MockData.reviews)
+    val reviews: StateFlow<List<Review>> = _reviews.asStateFlow()
+
+    fun addReview(review: Review) {
+        _reviews.value = listOf(review) + _reviews.value
+    }
+}
 
 data class HomeUiState(
     // The two banner pages are dismissed separately: X on one page keeps the other.
     val isPlanBannerDismissed: Boolean = false,
     val isBuildBannerDismissed: Boolean = false,
     val trendingCrawls: List<Crawl> = MockData.trendingCrawls(),
-    val feedReviews: List<Review> = MockData.reviews,
+    val feedReviews: List<Review> = emptyList(),
     val showAddFriendsDialog: Boolean = false,
     val showCreatePostDialog: Boolean = false
 )
@@ -24,13 +37,31 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private val _uiState = MutableStateFlow(
+    private val _isHeroDismissed = MutableStateFlow(prefs.getBoolean(KEY_HERO_DISMISSED, false))
+    private val _showAddFriendsDialog = MutableStateFlow(false)
+    private val _showCreatePostDialog = MutableStateFlow(false)
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        _isHeroDismissed,
+        SharedFeedStore.reviews,
+        _showAddFriendsDialog,
+        _showCreatePostDialog
+    ) { heroDismissed, reviews, addFriends, createPost ->
         HomeUiState(
-            isPlanBannerDismissed = prefs.getBoolean(KEY_HERO_DISMISSED, false),
-            isBuildBannerDismissed = prefs.getBoolean(KEY_BUILD_BANNER_DISMISSED, false),
+            isHeroDismissed = heroDismissed,
+            trendingCrawls = MockData.trendingCrawls(),
+            feedReviews = reviews,
+            showAddFriendsDialog = addFriends,
+            showCreatePostDialog = createPost
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = HomeUiState(
+            isHeroDismissed = prefs.getBoolean(KEY_HERO_DISMISSED, false),
+            feedReviews = SharedFeedStore.reviews.value
         )
     )
-    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     /** X on the "Where's the night taking you?" page. */
     fun dismissPlanBanner() {
@@ -45,19 +76,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun showAddFriendsDialog() {
-        _uiState.value = _uiState.value.copy(showAddFriendsDialog = true)
+        _showAddFriendsDialog.value = true
     }
 
     fun hideAddFriendsDialog() {
-        _uiState.value = _uiState.value.copy(showAddFriendsDialog = false)
+        _showAddFriendsDialog.value = false
     }
 
     fun showCreatePostDialog() {
-        _uiState.value = _uiState.value.copy(showCreatePostDialog = true)
+        _showCreatePostDialog.value = true
     }
 
     fun hideCreatePostDialog() {
-        _uiState.value = _uiState.value.copy(showCreatePostDialog = false)
+        _showCreatePostDialog.value = false
     }
 
     fun createPost(text: String, photoUrl: String?) {
@@ -70,11 +101,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             postedAgo = "Just now",
             photoUrl = photoUrl
         )
-        val currentReviews = _uiState.value.feedReviews
-        _uiState.value = _uiState.value.copy(
-            feedReviews = listOf(newReview) + currentReviews,
-            showCreatePostDialog = false
-        )
+        SharedFeedStore.addReview(newReview)
+        hideCreatePostDialog()
     }
 
     companion object {

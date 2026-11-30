@@ -11,7 +11,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 data class HomeUiState(
-    val isHeroDismissed: Boolean = false,
+    // The two banner pages are dismissed separately: X on one page keeps the other.
+    val isPlanBannerDismissed: Boolean = false,
+    val isBuildBannerDismissed: Boolean = false,
     val trendingCrawls: List<Crawl> = MockData.trendingCrawls(),
     val feedReviews: List<Review> = MockData.reviews,
     val showAddFriendsDialog: Boolean = false,
@@ -23,13 +25,23 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _uiState = MutableStateFlow(
-        HomeUiState(isHeroDismissed = prefs.getBoolean(KEY_HERO_DISMISSED, false))
+        HomeUiState(
+            isPlanBannerDismissed = prefs.getBoolean(KEY_HERO_DISMISSED, false),
+            isBuildBannerDismissed = prefs.getBoolean(KEY_BUILD_BANNER_DISMISSED, false),
+        )
     )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
-    fun dismissHeroBanner() {
+    /** X on the "Where's the night taking you?" page. */
+    fun dismissPlanBanner() {
         prefs.edit().putBoolean(KEY_HERO_DISMISSED, true).apply()
-        _uiState.value = _uiState.value.copy(isHeroDismissed = true)
+        _uiState.value = _uiState.value.copy(isPlanBannerDismissed = true)
+    }
+
+    /** X on the "Let Crawl build your crawl" page. */
+    fun dismissBuildBanner() {
+        prefs.edit().putBoolean(KEY_BUILD_BANNER_DISMISSED, true).apply()
+        _uiState.value = _uiState.value.copy(isBuildBannerDismissed = true)
     }
 
     fun showAddFriendsDialog() {
@@ -67,6 +79,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         private const val PREFS_NAME = "crawl_prefs"
-        private const val KEY_HERO_DISMISSED = "hero_dismissed"
+        private const val KEY_HERO_DISMISSED = "hero_dismissed" // the Plan a Crawl page
+        private const val KEY_BUILD_BANNER_DISMISSED = "build_banner_dismissed"
     }
 }

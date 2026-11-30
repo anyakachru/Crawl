@@ -75,6 +75,7 @@ fun CrawlNavHost(
                     navController.navigate(Routes.crawlPlanner(id))
                 },
                 onStartCrawlClick = { navController.navigate(Routes.CRAWL_PLANNER) },
+                onAddFriendsClick = { navController.navigate(Routes.FRIENDS) },
                 onOpenCamera = { navController.navigate(Routes.CAMERA) },
             )
         }

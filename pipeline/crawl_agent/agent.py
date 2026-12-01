@@ -8,9 +8,10 @@ from datetime import date, datetime, timezone
 from urllib.parse import urlparse
 
 from . import config
-from .llm import Extractor
+from .llm import Extractor, GeminiQuotaError
 from .places import BarSite
-from .scraper import PoliteFetcher, all_site_links, find_deal_links, find_deal_media, html_to_text, is_unreadable
+from .scraper import (PoliteFetcher, all_site_links, find_deal_links, find_deal_media, find_social_links,
+                      html_to_text, is_unreadable)
 from .storage import Storage
 from .validate import clean_deals, clean_events, dedupe, dedupe_events
 
@@ -167,6 +168,7 @@ def process_bar(
         "sources_used": [],
         "deals": [],
         "events": [],
+        "socials": {},           # {"instagram": url, ...} linked on the bar's own website
         "dropped": [],
     }
     # Where to look, in order: the bar's website (with extra_urls), then each backup_url.
@@ -211,6 +213,9 @@ def process_bar(
         if url in result["pages_checked"]:
             return
         result["pages_checked"].append(url)
+        if not note:   # the bar's own site (not a guide site that links to other bars' pages)
+            for name, link in find_social_links(html, url).items():
+                result["socials"].setdefault(name, link)
         read(url, html_to_text(html), url, note)
         if extractor is None:
             return
@@ -263,10 +268,14 @@ def process_bar(
             result["found_by"] = "gemini_link_pick"
 
     # 3. Still nothing: Gemini searches Google for pages listing the bar's specials
-    if can_search and not found_something():
+    if can_search and not found_something() and not stats.get("search_off"):
         try:
             search_urls = gemini_search(bar, fetcher, extractor, storage, stats, today)
-        except Exception as e:   # e.g. search limit reached: keep going without it
+        except GeminiQuotaError as e:   # searching isn't allowed on this key: stop trying for this run
+            search_urls = []
+            stats["search_off"] = str(e)
+            result["dropped"].append(f"Gemini web search failed, so it's off for the rest of this run: {e}")
+        except Exception as e:   # e.g. a timeout: keep going without it
             search_urls = []
             result["dropped"].append(f"Gemini web search failed: {e}")
         for url in search_urls:
@@ -282,7 +291,8 @@ def process_bar(
                 # A guide or listing site: it may cover many bars, so tell Gemini which one we want
                 check_page(url, html, note=f"(This page is from {urlparse(url).netloc}, not the bar's own "
                                            f"website, and may list many bars. Only include specials and "
-                                           f"events of {bar.name}.)\n")
+                                           f"events of {bar.name}, and skip anything from an article or "
+                                           f"list that looks more than a year old.)\n")
             else:
                 result["dropped"].append(f"search result {url} doesn't mention {bar.name}")
         if found_something():
@@ -320,7 +330,7 @@ def run_agent(
         except Exception as e:  # one bad site or API hiccup shouldn't stop the whole run
             r = {"place_id": bar.place_id, "name": bar.name, "address": bar.address, "website": bar.website,
                  "status": f"error: {e}", "pages_checked": [], "media_checked": [], "sources_used": [], "found_by": None, "deals": [], "events": [],
-                 "dropped": []}
+                 "socials": {}, "dropped": []}
         how = {"gemini_link_pick": " (Gemini picked the page)",
                "gemini_web_search": " (found with Google search)"}.get(r.get("found_by"), "")
         log(f"      {r['status']}: {len(r['deals'])} deals, {len(r['events'])} events, "
@@ -331,6 +341,11 @@ def run_agent(
         stats["bars_with_deals"] += 1 if (r["deals"] or r["events"]) else 0
         results.append(r)
 
+    if stats.get("search_off"):
+        log(f"\nNOTE: Gemini's Google search was turned off partway through this run: {stats['search_off']}\n"
+            "Gemini 3 models can only use Google Search on a billing-enabled API key. Turn on billing for "
+            "your Gemini key's Google Cloud project, or set GEMINI_SEARCH_MODEL in .env to a model your key can "
+            "search with.")
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "model": extractor.model_name if extractor else None,

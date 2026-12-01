@@ -60,12 +60,15 @@ def plan_publish(output: dict, existing: dict[str, dict[str, set[str]]]) -> dict
         plan["bar_status"][bar_id] = {
             "bar_id": bar_id,
             "name": bar["name"],
+            "address": bar.get("address", ""),
             "website": bar.get("website"),
             "status": bar["status"],
             "deal_count": len(deals),
             "event_count": len(events),
             "checked_at": updated_at,
         }
+        if bar.get("socials"):   # only when found, so a run that can't reach the site keeps the old links
+            plan["bar_status"][bar_id]["socials"] = bar["socials"]
         if bar["status"] not in SUCCESS_STATUSES:
             continue  # failed this run: leave its existing deals/events alone
 
@@ -111,7 +114,10 @@ def publish_to_firestore(output: dict, key_path=config.FIREBASE_KEY_PATH) -> dic
         batch = db.batch()
         for op, collection, doc_id, data in writes[start:start + BATCH_LIMIT]:
             ref = db.collection(collection).document(doc_id)
-            batch.set(ref, data) if op == "set" else batch.delete(ref)
+            if op == "delete":
+                batch.delete(ref)
+            else:   # bar_status is merged, so links found in an earlier run aren't wiped
+                batch.set(ref, data, merge=(collection == BAR_STATUS))
         batch.commit()
 
     return {

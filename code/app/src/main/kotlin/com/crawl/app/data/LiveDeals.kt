@@ -152,6 +152,29 @@ fun nextDealsDay(deals: List<Deal>, today: DayOfWeek = LocalDate.now().dayOfWeek
     }
     return null
 }
+/** A bar's Instagram / Facebook / TikTok / X pages, found by the pipeline (bar_status in Firestore). */
+data class BarSocials(val barId: String, val barName: String, val links: Map<String, String>)
+
+/** [bar]'s social links, matched by id or name like dealsForBar. Empty if none were found. */
+fun socialsForBar(bar: Bar, allSocials: List<BarSocials>): Map<String, String> {
+    val name = simplifyName(bar.name)
+    val withLinks = allSocials.filter { it.links.isNotEmpty() }
+    return (withLinks.firstOrNull { it.barId == bar.id }
+        ?: withLinks.firstOrNull { namesMatch(name, simplifyName(it.barName)) })?.links.orEmpty()
+}
+
+/** Buttons to show, in this order: ("Instagram", url), ("Facebook", url), ... */
+fun socialButtons(links: Map<String, String>): List<Pair<String, String>> =
+    listOf("instagram" to "Instagram", "facebook" to "Facebook", "tiktok" to "TikTok", "x" to "X")
+        .mapNotNull { (key, label) -> links[key]?.let { label to it } }
+
+/** When we know no links: a Google search for the bar's Instagram, e.g. "Kollege Klub Madison instagram". */
+fun socialsSearchUrl(bar: Bar): String {
+    val city = Regex("""([^,]+),\s*[A-Z]{2}\b""").find(bar.address)?.groupValues?.get(1)?.trim().orEmpty()
+    val query = listOf(bar.name, city, "instagram").filter { it.isNotBlank() }.joinToString(" ")
+    return "https://www.google.com/search?q=" + java.net.URLEncoder.encode(query, "UTF-8")
+}
+
 /** "Wando's" -> "wandos", "KOLLEGE KLUB" -> "kollegeklub" */
 fun simplifyName(name: String): String = name.lowercase().filter { it.isLetterOrDigit() }
 

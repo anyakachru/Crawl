@@ -154,6 +154,43 @@ def test_bar_location_is_published_for_the_app():
     assert (status["latitude"], status["longitude"]) == (43.0747, -89.3934)
 
 
+class DescribesLLM(NoDealsLLM):
+    def __init__(self, answer):
+        super().__init__()
+        self.answer, self.described = answer, []
+
+    def describe_bar(self, bar_name, address, types, page_text):
+        self.described.append(page_text)
+        return self.answer
+
+
+def test_every_bar_gets_a_description_and_categories():
+    bar = BarSite("rr", "Red Rock Saloon", "322 W Johnson St, Madison, WI 53703", "https://rr.example/",
+                  types=["bar", "night_club"])
+    sites = {"https://rr.example/": "<p>Red Rock Saloon: whiskey, country music and line dancing.</p>"}
+    llm = DescribesLLM({"description": "Country bar known for whiskey and line dancing.",
+                        "categories": ["dance", "made_up"]})
+    r = run_agent([bar], Fetcher(sites), llm, Storage(), log=lambda *_: None, today=date(2026, 12, 1))["bars"][0]
+    assert r["description"] == "Country bar known for whiskey and line dancing."
+    assert r["categories"] == ["dance"]                        # unknown categories dropped, no duplicates
+    assert "line dancing" in llm.described[0]                  # Gemini read the bar's homepage
+    assert "_home_text" not in r
+
+
+def test_bar_with_nothing_known_gets_no_made_up_category():
+    bar = BarSite("jb", "Jan's Bar", "1 Main St, Madison, WI 53703", None, types=["bar"])
+    r = run_agent([bar], Fetcher({}), DescribesLLM({"description": "", "categories": []}), Storage(),
+                  log=lambda *_: None, today=date(2026, 12, 1))["bars"][0]
+    assert r["categories"] == []          # nothing known: no made-up category
+
+
+def test_profile_is_published():
+    bar = {"place_id": "rr", "name": "Red Rock Saloon", "address": "a", "status": "ok", "deals": [], "events": [],
+           "description": "Country bar.", "categories": ["dance"]}
+    status = plan_publish({"generated_at": "t", "bars": [bar]}, {})["bar_status"]["rr"]
+    assert (status["description"], status["categories"]) == ("Country bar.", ["dance"])
+
+
 def test_socials_are_published_only_when_found():
     def bar(bar_id, socials):
         return {"place_id": bar_id, "name": bar_id, "address": "a", "status": "no_deals_found",

@@ -67,6 +67,10 @@ def plan_publish(output: dict, existing: dict[str, dict[str, set[str]]]) -> dict
             "event_count": len(events),
             "checked_at": updated_at,
         }
+        if bar.get("categories"):
+            plan["bar_status"][bar_id]["categories"] = bar["categories"]
+        if bar.get("description"):
+            plan["bar_status"][bar_id]["description"] = bar["description"]
         if bar.get("latitude") is not None and bar.get("longitude") is not None:
             plan["bar_status"][bar_id]["latitude"] = bar["latitude"]    # lets the app show bars its own
             plan["bar_status"][bar_id]["longitude"] = bar["longitude"]  # Google search missed

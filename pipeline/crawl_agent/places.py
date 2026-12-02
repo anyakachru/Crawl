@@ -46,6 +46,7 @@ class BarSite:
     backup_urls: list[str] = field(default_factory=list)  # tried in order only if nothing was found
     latitude: float | None = None     # where the bar is (from Google), so the app can show bars its own
     longitude: float | None = None    # search missed
+    types: list[str] = field(default_factory=list)   # Google's place types, e.g. ["sports_bar", "bar"]
 
 
 def distance_meters(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -147,6 +148,7 @@ def find_bars_near(
                 address=place.get("formattedAddress", ""),
                 website=place.get("websiteUri"),
                 latitude=loc["latitude"],
+                types=place.get("types", []),
                 longitude=loc["longitude"],
             ))
         if len(places) >= PAGE_SIZE and tile.depth < MAX_DEPTH:

@@ -77,6 +77,29 @@ Choose at most {max_links}, best first. Only choose from the list. If none fit, 
 Links (text | url):
 {links}"""
 
+# The app's categories (BarCategory), minus Happy Hour, which comes from the bar's deals.
+BAR_CATEGORIES = ["dive", "sports", "dance", "live_music", "rooftop", "patio"]
+
+PROFILE_PROMPT = """Describe a bar for a bar-crawl app. Search Google for "{bar_name} {city}" to learn what
+the bar is like (e.g. a rooftop, patio, dance floor, live music, sports on TV, dive bar), and use the
+website text and Google's place types below too.
+
+Bar: {bar_name}
+Address: {address}
+Google's place types: {types}
+Text from the bar's website (may be empty):
+\"\"\"
+{page_text}
+\"\"\"
+
+Answer with ONLY this JSON, nothing else:
+{{"description": "...", "categories": ["..."]}}
+
+- "description": ONE short sentence (at most 20 words) saying what kind of bar it is and what it's
+  known for. Only state things you found; never invent specials, prices, history or awards.
+- "categories": 1 to 3 from exactly this list, best fit first: {categories}.
+  Every bar gets at least one. "rooftop" only if the bar really has a rooftop."""
+
 LINK_SCHEMA = {
     "type": "OBJECT",
     "properties": {"urls": {"type": "ARRAY", "items": {"type": "STRING"}}},
@@ -219,6 +242,23 @@ class GeminiExtractor:
             ]}],
             "generationConfig": {"temperature": 0},
         }))
+
+    def describe_bar(self, bar_name: str, address: str, types: list[str], page_text: str) -> dict:
+        """One-sentence description and 1-3 categories: {"description": ..., "categories": [...]}."""
+        prompt = PROFILE_PROMPT.format(bar_name=bar_name, city=city_of(address), address=address or "unknown",
+                                       types=", ".join(types) or "unknown", page_text=page_text,
+                                       categories=", ".join(BAR_CATEGORIES))
+        body = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0}}
+        try:   # with Google Search, so it can learn things the website doesn't say (e.g. a rooftop)
+            data = self._generate({**body, "tools": [{"google_search": {}}]}, model=self.search_model)
+        except GeminiQuotaError:   # this key can't search: answer from the website and types only
+            data = self._generate(body)
+        match = re.search(r"\{.*\}", response_text(data) or "", re.S)
+        try:
+            answer = json.loads(match.group(0)) if match else {}
+        except json.JSONDecodeError:
+            answer = {}
+        return answer if isinstance(answer, dict) else {}
 
     def pick_links(self, bar_name: str, links: list[tuple[str, str]]) -> list[str]:
         """Gemini chooses which of the homepage's links lead to specials/events pages."""

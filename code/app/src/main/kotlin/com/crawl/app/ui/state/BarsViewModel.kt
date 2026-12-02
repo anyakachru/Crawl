@@ -14,6 +14,7 @@ import com.crawl.app.data.CrawlStatus
 import com.crawl.app.data.CrawlStop
 import com.crawl.app.data.CrowdLevel
 import com.crawl.app.data.CrowdRepository
+import com.crawl.app.data.LiveDealsRepository
 import com.crawl.app.data.MockBarSource
 import com.crawl.app.data.MockData
 import com.crawl.app.data.PlacesBarSource
@@ -67,7 +68,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     val isUsingLiveData: Boolean = BuildConfig.MAPS_API_KEY.isNotBlank()
 
     private val source: BarSource =
-        if (isUsingLiveData) PlacesBarSource(application, BuildConfig.MAPS_API_KEY)
+        if (isUsingLiveData) PlacesBarSource(application, BuildConfig.MAPS_API_KEY) { LiveDealsRepository().loadStoredBars() }
         else MockBarSource()
 
     private val userRepository = UserRepository()

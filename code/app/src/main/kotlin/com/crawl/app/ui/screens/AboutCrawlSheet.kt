@@ -1,6 +1,5 @@
 package com.crawl.app.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -49,11 +48,9 @@ fun AboutCrawlSheet(
                 .padding(start = 18.dp, end = 18.dp, bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // App logo, name, and version (clickable for easter egg)
+            // App logo, name, and version
             Surface(
-                modifier = Modifier
-                    .size(76.dp)
-                    .clickable { viewModel.onLogoClicked() },
+                modifier = Modifier.size(76.dp),
                 shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.primary,
             ) {
@@ -116,19 +113,6 @@ fun AboutCrawlSheet(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-            )
-        }
-
-        if (uiState.showEasterEgg) {
-            AlertDialog(
-                onDismissRequest = { viewModel.dismissEasterEgg() },
-                title = { Text("🎉 Easter Egg Unlocked!") },
-                text = { Text("You found Team T_23's secret celebration! Time for a legendary Madison crawl on State Street.") },
-                confirmButton = {
-                    TextButton(onClick = { viewModel.dismissEasterEgg() }) {
-                        Text("Let's Go!")
-                    }
-                }
             )
         }
     }

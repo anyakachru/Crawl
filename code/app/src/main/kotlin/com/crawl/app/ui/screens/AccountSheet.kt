@@ -11,11 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,15 +21,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
-
-// Created the back bone of the file for me to fill in inculding hearder comments, comments, and
-//functions. Was used to debug some probelms. Used google gemeni
+import com.crawl.app.ui.state.AccountViewModel
 
 /**
  * Account page that pops up from Profile > Settings > Account.
- * UI only for now: there is no backend, so nothing is kept after the app closes
- * and Log Out just closes the sheet.
+ * Managed by [AccountViewModel].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,20 +39,22 @@ fun AccountSheet(
     onSave: (displayName: String, username: String, email: String, avatarUri: String?) -> Unit,
     onLogOut: () -> Unit,
     onDismiss: () -> Unit,
+    viewModel: AccountViewModel = viewModel(),
 ) {
-    var nameInput by rememberSaveable { mutableStateOf(displayName) }
-    var usernameInput by rememberSaveable { mutableStateOf(username) }
-    var emailInput by rememberSaveable { mutableStateOf(email) }
-    var avatarInput by rememberSaveable { mutableStateOf(avatarUri) }
+    val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(displayName, username, email, avatarUri) {
+        viewModel.initUserData(displayName, username, email, avatarUri)
+    }
 
     // The system photo picker needs no storage permission
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        if (uri != null) avatarInput = uri.toString()
+        if (uri != null) viewModel.setAvatarUri(uri.toString())
     }
 
-    val canSave = nameInput.isNotBlank() && usernameInput.isNotBlank() && emailInput.isNotBlank()
+    val canSave = uiState.displayName.isNotBlank() && uiState.username.isNotBlank() && uiState.email.isNotBlank()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -82,7 +78,7 @@ fun AccountSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            ProfileAvatar(imageUri = avatarInput, size = 72.dp)
+            ProfileAvatar(imageUri = uiState.avatarUri, size = 72.dp)
 
             TextButton(
                 onClick = {
@@ -96,32 +92,49 @@ fun AccountSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            AccountField(label = "Name", value = nameInput, onValueChange = { nameInput = it })
-            AccountField(label = "Username", value = usernameInput, onValueChange = { usernameInput = it })
+            AccountField(label = "Name", value = uiState.displayName, onValueChange = { viewModel.setDisplayName(it) })
+            AccountField(label = "Username", value = uiState.username, onValueChange = { viewModel.setUsername(it) })
             AccountField(
                 label = "Email",
-                value = emailInput,
-                onValueChange = { emailInput = it },
+                value = uiState.email,
+                onValueChange = { viewModel.setEmail(it) },
                 keyboardType = KeyboardType.Email,
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Button(
-                onClick = { onSave(nameInput.trim(), usernameInput.trim(), emailInput.trim(), avatarInput) },
-                enabled = canSave,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Save Changes")
+            if (uiState.errorMessage != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = uiState.errorMessage.orEmpty(),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            OutlinedButton(
-                onClick = onLogOut,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Log Out")
+            if (uiState.isLoading) {
+                CircularProgressIndicator(modifier = Modifier.size(32.dp))
+            } else {
+                Button(
+                    onClick = {
+                        viewModel.saveChanges {
+                            onSave(uiState.displayName.trim(), uiState.username.trim(), uiState.email.trim(), uiState.avatarUri)
+                        }
+                    },
+                    enabled = canSave,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Save Changes")
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedButton(
+                    onClick = { viewModel.logOut(onLogOut) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Log Out")
+                }
             }
         }
     }

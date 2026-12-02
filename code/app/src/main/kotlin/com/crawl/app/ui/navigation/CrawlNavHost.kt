@@ -117,6 +117,7 @@ fun CrawlNavHost(
                 onBarClick = openBar,
                 liveDeals = liveDeals,
                 favoriteBarIds = favoriteBarIds,
+                onToggleFavorite = barsViewModel::toggleFavorite,
             )
         }
 

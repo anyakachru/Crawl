@@ -112,7 +112,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
 
     // Combined public bars StateFlow so Places loads never overwrite crowd data.
     // Crowd level comes ONLY from real users: check-ins and recent "Report Crowd"
-    // taps (never mock data). With neither, the pin is white and the badge is hidden.
+    // taps (never mock data). With neither, the pin uses the no-data color and the badge is hidden.
     val bars: StateFlow<List<Bar>> = combine(_baseBars, liveCrowd) { baseBars, live ->
         baseBars.map { bar ->
             val people = live.headcounts[bar.id] ?: 0

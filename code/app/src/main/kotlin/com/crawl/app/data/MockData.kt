@@ -61,7 +61,7 @@ data class Bar(
     // How many users tapped "Report Crowd" here in the last hour.
     val recentReports: Int = 0,
     // False = nobody is checked in and nobody reported, so crowdLevel is meaningless:
-    // the map pin is white and the crowd badge is hidden.
+    // the map pin uses the no-data color and the crowd badge is hidden.
     val hasCrowdData: Boolean = false,
 )
 

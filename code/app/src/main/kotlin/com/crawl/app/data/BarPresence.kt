@@ -21,7 +21,7 @@ const val DEFAULT_PRESENCE_RADIUS_METERS = 40
 // Only people with the app open AND sharing turned on are counted, so these
 // numbers are much smaller than the real crowd. Raise them as the app grows.
 
-/** 0..EMPTY_MAX_PEOPLE people -> no crowd data yet (white map pin). */
+/** 0..EMPTY_MAX_PEOPLE people -> no crowd data yet (no-data map pin). */
 const val EMPTY_MAX_PEOPLE = 0
 
 /** EMPTY_MAX_PEOPLE+1..LOW_MAX_PEOPLE people -> LOW (green pin) */

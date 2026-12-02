@@ -99,7 +99,8 @@ class PlacesBarSource(
             }
         }
 
-        // Add bars the pipeline found that this search missed (e.g. on crowded State Street)
+        // What the deals pipeline wrote (Firestore): each bar's description and categories, and bars
+        // this search missed (only added when ADD_MISSING_BARS is on)
         val stored = try {
             storedBars()
         } catch (e: CancellationException) {
@@ -107,7 +108,7 @@ class PlacesBarSource(
         } catch (e: Exception) {
             emptyList() // Firestore unavailable: just show what Google returned
         }
-        for (missing in missingStoredBars(barsById.values.toList(), stored)) {
+        if (ADD_MISSING_BARS) for (missing in missingStoredBars(barsById.values.toList(), stored)) {
             val bar = missing.toBar()
             if (metersAway(bar) <= SEARCH_RADIUS_METERS && barsById.putIfAbsent(bar.id, bar) == null) {
                 storedPlaceIds[bar.id] = missing.barId
@@ -250,6 +251,10 @@ class PlacesBarSource(
 
     companion object {
         private const val MAX_PHOTOS = 5
+
+        // true = also show bars the deals pipeline found that our Google search missed (crowded areas
+        // like State Street can lose some). false = only bars our own search finds.
+        private const val ADD_MISSING_BARS = true
 
         // How far from the user to look for bars.
         private const val SEARCH_RADIUS_MILES = 5.0

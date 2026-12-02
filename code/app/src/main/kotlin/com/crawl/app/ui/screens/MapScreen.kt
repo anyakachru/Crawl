@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +57,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.crawl.app.ui.state.MapScreenViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -201,10 +204,14 @@ fun MapScreen(
     onNextStop: () -> Unit = {},
     onEndCrawl: () -> Unit = {},
     onBackToHome: () -> Unit = {},
+    mapScreenViewModel: MapScreenViewModel = viewModel(),
 ) {
     val context = LocalContext.current
-    var selectedBarId by rememberSaveable { mutableStateOf<String?>(null) }
-    var myCrawlMode by rememberSaveable { mutableStateOf(false) }
+    val uiState by mapScreenViewModel.uiState.collectAsState()
+    val selectedBarId = uiState.selectedBarId
+    val myCrawlMode = uiState.myCrawlMode
+    val directionsFrom = uiState.directionsFrom
+
     val crawlStarted = (crawlStatus == CrawlProgress.HeadingToFirstStop || crawlStatus is CrawlProgress.Active) &&
         crawlBars.isNotEmpty()
     // A started crawl (from here or the Planner) always shows the crawl view.
@@ -235,7 +242,6 @@ fun MapScreen(
     }
 
     // Walking directions from you to the first bar (re-fetched only after you move ~100 m).
-    var directionsFrom by remember { mutableStateOf<LatLng?>(null) }
     LaunchedEffect(headingToFirstStop, myLocation) {
         val here = myLocation
         if (!headingToFirstStop || here == null) return@LaunchedEffect
@@ -243,10 +249,10 @@ fun MapScreen(
         if (last == null ||
             distanceMeters(last.latitude, last.longitude, here.latitude, here.longitude) > DIRECTIONS_REFRESH_METERS
         ) {
-            directionsFrom = here
+            mapScreenViewModel.setDirectionsFrom(here)
         }
     }
-    LaunchedEffect(headingToFirstStop) { if (!headingToFirstStop) directionsFrom = null }
+    LaunchedEffect(headingToFirstStop) { if (!headingToFirstStop) mapScreenViewModel.setDirectionsFrom(null) }
 
     // --- Walking route through the crawl stops ---
     val routeClient = remember { WalkingRouteClient(context, BuildConfig.MAPS_API_KEY) }
@@ -292,8 +298,8 @@ fun MapScreen(
                 currentStopBarId = activeStop?.let { crawlBars.getOrNull(it)?.id },
                 showMyLocation = locationGranted,
                 isDarkTheme = isDarkTheme,
-                onPinClick = { barId -> selectedBarId = barId },
-                onMapClick = { selectedBarId = null },
+                onPinClick = { barId -> mapScreenViewModel.selectBar(barId) },
+                onMapClick = { mapScreenViewModel.selectBar(null) },
             )
         } else {
             StandInMap(
@@ -302,8 +308,8 @@ fun MapScreen(
                 stopNumbers = stopNumbers,
                 currentStopBarId = activeStop?.let { crawlBars.getOrNull(it)?.id },
                 isDarkTheme = isDarkTheme,
-                onPinClick = { barId -> selectedBarId = barId },
-                onMapClick = { selectedBarId = null },
+                onPinClick = { barId -> mapScreenViewModel.selectBar(barId) },
+                onMapClick = { mapScreenViewModel.selectBar(null) },
             )
         }
 
@@ -358,8 +364,8 @@ fun MapScreen(
                 FilterChip(
                     selected = showingCrawl,
                     onClick = {
-                        myCrawlMode = !myCrawlMode
-                        selectedBarId = null
+                        mapScreenViewModel.toggleMyCrawlMode()
+                        mapScreenViewModel.selectBar(null)
                     },
                     label = { Text(if (showingCrawl) "Show all bars" else "View my crawl (${crawlBars.size})") },
                     leadingIcon = {
@@ -395,7 +401,7 @@ fun MapScreen(
                     crawlStopLabel(n, crawlBars, (routeState as? RouteState.Ready)?.route)
                 },
                 onClick = { onBarClick(selectedBar.id) },
-                onClose = { selectedBarId = null },
+                onClose = { mapScreenViewModel.selectBar(null) },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(16.dp),

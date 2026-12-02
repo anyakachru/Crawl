@@ -199,7 +199,26 @@ data class StoredBar(
     val latitude: Double,
     val longitude: Double,
     val checkedAt: String,   // when the pipeline last saw it, e.g. "2026-12-01T14:05:00+00:00"
+    val description: String = "",                    // one sentence from Gemini
+    val categories: List<BarCategory> = emptyList(), // e.g. [SPORTS, ROOFTOP]
 )
+
+/** "sports" -> SPORTS, "live_music" -> LIVE_MUSIC (the pipeline's names); unknown names are skipped. */
+fun barCategoriesFrom(keys: List<String>): List<BarCategory> =
+    keys.mapNotNull { key -> BarCategory.entries.firstOrNull { it.name.equals(key, ignoreCase = true) } }.distinct()
+
+/**
+ * [bar] with the description and categories the pipeline wrote for it (matched by id or name).
+ * The pipeline's categories replace the app's guesses (MockData or Google's types) when it has some.
+ */
+fun withStoredDetails(bar: Bar, stored: List<StoredBar>): Bar {
+    val name = simplifyName(bar.name)
+    val match = stored.firstOrNull { it.barId == bar.id }
+        ?: stored.firstOrNull { namesMatch(name, simplifyName(it.name)) }
+    val categories = match?.categories?.takeIf { it.isNotEmpty() } ?: bar.categories
+    val description = match?.description?.takeIf { it.isNotBlank() } ?: bar.description
+    return bar.copy(categories = categories, description = description)
+}
 
 /**
  * Stored bars that [have] doesn't include yet (matched by id or name, like deals), and that the

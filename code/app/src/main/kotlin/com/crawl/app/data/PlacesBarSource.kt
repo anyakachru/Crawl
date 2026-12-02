@@ -113,6 +113,8 @@ class PlacesBarSource(
                 storedPlaceIds[bar.id] = missing.barId
             }
         }
+        // Every bar gets the pipeline's description and categories (Google doesn't give these)
+        barsById.replaceAll { _, bar -> withStoredDetails(bar, stored) }
         return barsById.values.sortedBy { metersAway(it) }
     }
 

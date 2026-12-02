@@ -20,6 +20,7 @@ data class ProfileUiState(
     val isLoggedIn: Boolean = false,
     val showAccountSheet: Boolean = false,
     val showAboutSheet: Boolean = false,
+    val showAccessibilitySheet: Boolean = false,
     val showAuthDialog: Boolean = false
 )
 
@@ -92,6 +93,14 @@ class ProfileViewModel(
 
     fun hideAboutSheet() {
         _uiState.value = _uiState.value.copy(showAboutSheet = false)
+    }
+
+    fun showAccessibilitySheet() {
+        _uiState.value = _uiState.value.copy(showAccessibilitySheet = true)
+    }
+
+    fun hideAccessibilitySheet() {
+        _uiState.value = _uiState.value.copy(showAccessibilitySheet = false)
     }
 
     fun showAuthDialog() {

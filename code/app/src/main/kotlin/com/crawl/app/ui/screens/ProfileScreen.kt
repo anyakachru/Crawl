@@ -80,6 +80,10 @@ fun ProfileScreen(
         AboutCrawlSheet(onDismiss = { profileViewModel.hideAboutSheet() })
     }
 
+    if (uiState.showAccessibilitySheet) {
+        AccessibilitySheet(onDismiss = { profileViewModel.hideAccessibilitySheet() })
+    }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -217,7 +221,7 @@ fun ProfileScreen(
                     SettingsRow("Camera", onClick = onCameraClick)
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
-                    SettingsRow("Accessibility")
+                    SettingsRow("Accessibility", onClick = { profileViewModel.showAccessibilitySheet() })
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
 
                     SettingsRow("About Crawl", onClick = { profileViewModel.showAboutSheet() })

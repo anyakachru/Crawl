@@ -27,6 +27,7 @@ Refer to criteria by ID; do not restate them here. Every must-have criterion nee
 | AC-13 | Manual | Tap a bar card on Home, Browse, or Map screen; confirm app routes directly to that specific bar's Details page. | |
 | AC-14 | Manual | Complete full walkthrough sequence (`Home` → `Browse` → `Details` → `Map` → `Planner` → `Summary` → `Profile`) without encountering dead ends or crashes. |
 | AC-15 | Manual | Open Profile; tap "About Crawl" in settings; verify the sheet shows app name, version, and all four sections, scrolls to "Meet the Team", and swiping down closes it back to Profile. | Pass | 2026-11-12 |
+| AC-18 | Manual | Open Profile; tap "Accessibility"; verify the sheet opens and each button opens the matching Android settings screen (Accessibility, Display). With TalkBack on, swipe through the sheet and confirm section titles are announced as headings and each button is announced by its action. Set font size to the largest and confirm no text is cut off and the sheet scrolls. | | |
 
 Method: Unit · UI (automated) · Manual. Name the test framework in each test entry or in `design.md`.
 

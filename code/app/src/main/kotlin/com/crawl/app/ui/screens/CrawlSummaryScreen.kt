@@ -10,7 +10,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -18,7 +17,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.crawl.app.data.Bar
+import com.crawl.app.ui.state.CrawlSummaryViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -26,14 +27,18 @@ fun CrawlSummaryScreen(
     bars: List<Bar> = emptyList(),
     crawlBarIds: List<String> = emptyList(),
     onBackToPlannerClicked: () -> Unit = {},
+    viewModel: CrawlSummaryViewModel = viewModel(),
 ) {
     val context = LocalContext.current
     val itineraryBars = remember(crawlBarIds, bars) {
         crawlBarIds.mapNotNull { id -> bars.find { it.id == id } ?: com.crawl.app.data.MockData.getBar(id) }
     }
 
-    var completedIndices by rememberSaveable(crawlBarIds) {
-        mutableStateOf(setOf(0).filter { it < itineraryBars.size }.toSet())
+    val uiState by viewModel.uiState.collectAsState()
+    val completedIndices = uiState.completedIndices
+
+    LaunchedEffect(crawlBarIds) {
+        viewModel.initCompletedIndices(setOf(0).filter { it < itineraryBars.size }.toSet())
     }
 
     val totalMinutes = itineraryBars.size * 45
@@ -136,11 +141,7 @@ fun CrawlSummaryScreen(
                         subtitle = subtitle,
                         isDone = isDone,
                         onClick = {
-                            completedIndices = if (isDone) {
-                                completedIndices - index
-                            } else {
-                                completedIndices + index
-                            }
+                            viewModel.toggleStopCompleted(index)
                         },
                     )
                 }

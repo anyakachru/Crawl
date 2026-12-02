@@ -34,7 +34,6 @@ data class HomeUiState(
     val trendingCrawls: List<Crawl> = MockData.trendingCrawls(),
     val feedReviews: List<Review> = emptyList(),
     val showAddFriendsDialog: Boolean = false,
-    val showCreatePostDialog: Boolean = false,
     val showNotificationsDialog: Boolean = false,
     val notifications: List<InAppNotification> = emptyList()
 )
@@ -48,7 +47,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _isPlanBannerDismissed = MutableStateFlow(prefs.getBoolean(KEY_HERO_DISMISSED, false))
     private val _showAddFriendsDialog = MutableStateFlow(false)
-    private val _showCreatePostDialog = MutableStateFlow(false)
     private val _showNotificationsDialog = MutableStateFlow(false)
     private val _notifications = MutableStateFlow<List<InAppNotification>>(emptyList())
 
@@ -56,19 +54,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _isPlanBannerDismissed,
         SharedFeedStore.reviews,
         _showAddFriendsDialog,
-        _showCreatePostDialog,
         _showNotificationsDialog,
         _notifications
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
+    ) { isPlanDismissed, reviews, showAddFriends, showNotifs, notifications ->
         HomeUiState(
-            isPlanBannerDismissed = values[0] as Boolean,
+            isPlanBannerDismissed = isPlanDismissed,
             trendingCrawls = MockData.trendingCrawls(),
-            feedReviews = values[1] as List<Review>,
-            showAddFriendsDialog = values[2] as Boolean,
-            showCreatePostDialog = values[3] as Boolean,
-            showNotificationsDialog = values[4] as Boolean,
-            notifications = values[5] as List<InAppNotification>
+            feedReviews = reviews,
+            showAddFriendsDialog = showAddFriends,
+            showNotificationsDialog = showNotifs,
+            notifications = notifications
         )
     }.stateIn(
         scope = viewModelScope,
@@ -133,28 +128,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun hideAddFriendsDialog() {
         _showAddFriendsDialog.value = false
-    }
-
-    fun showCreatePostDialog() {
-        _showCreatePostDialog.value = true
-    }
-
-    fun hideCreatePostDialog() {
-        _showCreatePostDialog.value = false
-    }
-
-    fun createPost(text: String, photoUrl: String?) {
-        val newReview = Review(
-            id = "r_${System.currentTimeMillis()}",
-            barId = "kk",
-            userId = MockData.currentUser.id,
-            rating = 5,
-            text = text,
-            postedAgo = "Just now",
-            photoUrl = photoUrl
-        )
-        SharedFeedStore.addReview(newReview)
-        hideCreatePostDialog()
     }
 
     companion object {

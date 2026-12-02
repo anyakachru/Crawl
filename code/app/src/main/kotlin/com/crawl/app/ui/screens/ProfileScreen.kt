@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,9 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.crawl.app.data.Bar
-import com.crawl.app.data.Crawl
 import com.crawl.app.ui.components.AuthDialog
-import com.crawl.app.ui.components.BarThumbnail
 import com.crawl.app.ui.components.CrawlPhotoCard
 import com.crawl.app.ui.state.AuthViewModel
 import com.crawl.app.ui.state.CompletedCrawl
@@ -32,9 +29,6 @@ import com.crawl.app.ui.theme.cardBorder
 
 @Composable
 fun ProfileScreen(
-    savedCrawls: List<Crawl> = emptyList(),
-    onSavedCrawlClick: (crawlId: String) -> Unit = {},
-    onSeeAllSavedCrawlsClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},
     onFriendsClick: () -> Unit = {},
     onCameraClick: () -> Unit = {},
@@ -102,49 +96,6 @@ fun ProfileScreen(
                 username = uiState.username,
                 avatarUri = uiState.avatarUri
             )
-        }
-
-        item {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SectionTitle("Saved Crawls")
-                    TextButton(onClick = onSeeAllSavedCrawlsClick) {
-                        Text(
-                            text = "See all",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                if (savedCrawls.isEmpty()) {
-                    Text(
-                        text = "No saved crawls yet. Start planning one!",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(end = 4.dp)
-                    ) {
-                        items(savedCrawls) { crawl ->
-                            HorizontalSavedCrawlCard(
-                                crawl = crawl,
-                                loadPhotoUrl = loadPhotoUrl,
-                                onClick = { onSavedCrawlClick(crawl.id) }
-                            )
-                        }
-                    }
-                }
-            }
         }
 
         // Crawls the user finished on the Map, newest first
@@ -279,77 +230,6 @@ private fun SectionTitle(title: String) {
         fontSize = 19.sp,
         fontWeight = FontWeight.Bold
     )
-}
-
-@Composable
-private fun HorizontalSavedCrawlCard(
-    crawl: Crawl,
-    loadPhotoUrl: suspend (barId: String) -> String?,
-    onClick: () -> Unit
-) {
-    val totalMinutes = crawl.totalMinutes
-    val hours = totalMinutes / 60
-    val mins = totalMinutes % 60
-    val durationText = if (hours == 0) "$mins mins" else if (mins == 0) "$hours hrs" else "$hours hrs $mins mins"
-
-    Card(
-        modifier = Modifier
-            .width(200.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Photo of the crawl's first bar
-                val firstStop = crawl.stops.minByOrNull { it.order }
-                BarThumbnail(
-                    barId = firstStop?.barId.orEmpty(),
-                    barName = crawl.name,
-                    loadPhotoUrl = { id -> if (id.isEmpty()) null else loadPhotoUrl(id) },
-                    size = 36.dp,
-                )
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Text(
-                    text = crawl.name,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = "${crawl.stops.size} bars  •  Est. $durationText",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = crawl.date,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                fontSize = 11.sp
-            )
-        }
-    }
 }
 
 @Composable

@@ -90,6 +90,15 @@ fun CrawlNavHost(
                 onBuildCrawlClick = { navController.navigate(Routes.BUILD_CRAWL) },
                 onOpenCamera = { navController.navigate(Routes.CAMERA) },
                 onNotificationsClick = { navController.navigate(Routes.NOTIFICATIONS) },
+                savedCrawls = savedCrawls,
+                onSavedCrawlClick = { crawlId ->
+                    barsViewModel.loadCrawl(crawlId)
+                    navController.navigate(Routes.crawlPlanner(crawlId))
+                },
+                onSeeAllSavedCrawlsClick = {
+                    navController.navigate(Routes.SAVED_CRAWLS)
+                },
+                loadPhotoUrl = barsViewModel::loadCoverPhotoUrl,
             )
         }
 
@@ -224,14 +233,6 @@ fun CrawlNavHost(
 
         composable(Routes.PROFILE) {
             ProfileScreen(
-                savedCrawls = savedCrawls,
-                onSavedCrawlClick = { crawlId ->
-                    barsViewModel.loadCrawl(crawlId)
-                    navController.navigate(Routes.crawlPlanner(crawlId))
-                },
-                onSeeAllSavedCrawlsClick = {
-                    navController.navigate(Routes.SAVED_CRAWLS)
-                },
                 onNotificationsClick = { navController.navigate(Routes.NOTIFICATIONS) },
                 onFriendsClick = { navController.navigate(Routes.FRIENDS) },
                 onCameraClick = { navController.navigate(Routes.CAMERA) },

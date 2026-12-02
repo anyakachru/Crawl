@@ -349,6 +349,33 @@ class UserRepository(
             .add(notification)
     }
 
+    /** Accepts a crawl invitation and sends a notification back to the inviter */
+    fun acceptCrawlInvitation(
+        notification: InAppNotification,
+        currentUid: String,
+        acceptorName: String
+    ) {
+        if (currentUid.isBlank() || notification.fromUserId.isBlank()) return
+
+        val responseNotification = mapOf(
+            "type" to "INVITATION_ACCEPTED",
+            "fromUserId" to currentUid,
+            "crawlId" to notification.crawlId,
+            "title" to "Invitation Accepted!",
+            "message" to "$acceptorName accepted your invite!",
+            "timestamp" to FieldValue.serverTimestamp(),
+            "read" to false
+        )
+        db.collection("users").document(notification.fromUserId)
+            .collection("notifications")
+            .add(responseNotification)
+
+        db.collection("users").document(currentUid)
+            .collection("notifications")
+            .document(notification.id)
+            .update("read", true)
+    }
+
     fun markNotificationRead(uid: String, notificationId: String) {
         if (uid.isBlank() || notificationId.isBlank()) return
         db.collection("users").document(uid)

@@ -39,7 +39,7 @@ class NotificationViewModel(
         }
     }
 
-    fun sendCrawlInvitation(friendUid: String, crawlTitle: String, crawlId: String) {
+    fun sendCrawlInvitation(friendUid: String, crawlTitle: String, crawlId: String = "") {
         val uid = currentUid
         val senderName = authRepository.currentUser?.displayName.orEmpty().ifBlank { "A friend" }
         userRepository.sendCrawlInvitation(
@@ -48,6 +48,16 @@ class NotificationViewModel(
             senderName = senderName,
             crawlTitle = crawlTitle,
             crawlId = crawlId
+        )
+    }
+
+    fun acceptCrawlInvitation(notification: InAppNotification) {
+        val uid = currentUid
+        val acceptorName = authRepository.currentUser?.displayName.orEmpty().ifBlank { "A user" }
+        userRepository.acceptCrawlInvitation(
+            notification = notification,
+            currentUid = uid,
+            acceptorName = acceptorName
         )
     }
 }

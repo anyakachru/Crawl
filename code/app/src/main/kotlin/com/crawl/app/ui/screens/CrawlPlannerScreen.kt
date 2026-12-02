@@ -12,10 +12,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.crawl.app.ui.state.FriendsViewModel
+import com.crawl.app.ui.state.NotificationViewModel
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -53,6 +57,7 @@ fun CrawlPlannerScreen(
     var stayTimes by remember { mutableStateOf(mapOf<String, Int>()) } // barId -> stay minutes
 
     var showAddBarDialog by remember { mutableStateOf(false) }
+    var showInviteFriendsDialog by remember { mutableStateOf(false) }
     var showSaveDialog by remember { mutableStateOf(false) }
     var crawlNameInput by remember(activeCrawl) { mutableStateOf(activeCrawl?.name ?: "My Bar Crawl") }
     var searchQuery by remember { mutableStateOf("") }
@@ -163,6 +168,13 @@ fun CrawlPlannerScreen(
         )
     }
 
+    if (showInviteFriendsDialog) {
+        InviteFriendsToCrawlDialog(
+            crawlTitle = activeCrawl?.name ?: crawlNameInput.ifBlank { "Bar Crawl" },
+            onDismiss = { showInviteFriendsDialog = false }
+        )
+    }
+
     val totalMinutes = itineraryBars.sumOf { stayTimes[it.id] ?: 45 }
     val hours = totalMinutes / 60
     val mins = totalMinutes % 60
@@ -198,7 +210,7 @@ fun CrawlPlannerScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Section Label & Add Button
+            // Section Label & Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -209,13 +221,23 @@ fun CrawlPlannerScreen(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
-                OutlinedButton(
-                    onClick = { showAddBarDialog = true },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Stop", modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add Bar", fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { showInviteFriendsDialog = true },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Icon(Icons.Default.GroupAdd, contentDescription = "Invite Friends", modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Invite Friends", fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = { showAddBarDialog = true },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "Add Stop", modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Add Bar", fontSize = 12.sp)
+                    }
                 }
             }
 
@@ -526,4 +548,91 @@ private fun PlannerHeader(firstBar: Bar?) {
             }
         }
     }
+}
+
+@Composable
+private fun InviteFriendsToCrawlDialog(
+    crawlTitle: String,
+    onDismiss: () -> Unit,
+    friendsViewModel: FriendsViewModel = viewModel(),
+    notificationViewModel: NotificationViewModel = viewModel()
+) {
+    val context = LocalContext.current
+    val friends by friendsViewModel.friends.collectAsState()
+    var selectedFriendIds by remember { mutableStateOf(emptySet<String>()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Invite Friends to Crawl", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(260.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Select friends to invite to '$crawlTitle':",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (friends.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Text("No friends added yet. Add friends from the Home Feed!", style = MaterialTheme.typography.bodySmall)
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(friends) { friend ->
+                            val isSelected = friend.id in selectedFriendIds
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        selectedFriendIds = if (isSelected) selectedFriendIds - friend.id else selectedFriendIds + friend.id
+                                    }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = isSelected,
+                                    onCheckedChange = {
+                                        selectedFriendIds = if (isSelected) selectedFriendIds - friend.id else selectedFriendIds + friend.id
+                                    }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(friend.displayName, fontWeight = FontWeight.SemiBold)
+                                    Text(friend.username, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    selectedFriendIds.forEach { friendId ->
+                        notificationViewModel.sendCrawlInvitation(friendId, crawlTitle)
+                    }
+                    if (selectedFriendIds.isNotEmpty()) {
+                        Toast.makeText(context, "Invitations sent to ${selectedFriendIds.size} friends!", Toast.LENGTH_SHORT).show()
+                    }
+                    onDismiss()
+                },
+                enabled = selectedFriendIds.isNotEmpty()
+            ) {
+                Text("Send Invites (${selectedFriendIds.size})")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }

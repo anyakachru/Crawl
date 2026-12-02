@@ -83,6 +83,7 @@ fun CrawlNavHost(
                 onStartCrawlClick = { navController.navigate(Routes.CRAWL_PLANNER) },
                 onBuildCrawlClick = { navController.navigate(Routes.BUILD_CRAWL) },
                 onOpenCamera = { navController.navigate(Routes.CAMERA) },
+                onNotificationsClick = { navController.navigate(Routes.NOTIFICATIONS) },
             )
         }
 

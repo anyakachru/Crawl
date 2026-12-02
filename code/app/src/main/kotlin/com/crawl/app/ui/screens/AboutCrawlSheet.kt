@@ -1,5 +1,6 @@
 package com.crawl.app.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -12,6 +13,8 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -19,9 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.cs407.crawl.BuildConfig
-
-/* Generated with the assistance of Claude Code */
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.crawl.app.ui.state.AboutCrawlViewModel
 
 /**
  * "About Crawl" page that pops up from Profile > Settings > About Crawl.
@@ -31,7 +33,10 @@ import com.cs407.crawl.BuildConfig
 @Composable
 fun AboutCrawlSheet(
     onDismiss: () -> Unit,
+    viewModel: AboutCrawlViewModel = viewModel(),
 ) {
+    val uiState by viewModel.uiState.collectAsState()
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -44,9 +49,11 @@ fun AboutCrawlSheet(
                 .padding(start = 18.dp, end = 18.dp, bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // App logo, name, and version
+            // App logo, name, and version (clickable for easter egg)
             Surface(
-                modifier = Modifier.size(76.dp),
+                modifier = Modifier
+                    .size(76.dp)
+                    .clickable { viewModel.onLogoClicked() },
                 shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.primary,
             ) {
@@ -63,14 +70,14 @@ fun AboutCrawlSheet(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "Crawl",
+                text = uiState.appName,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
             )
 
             Text(
-                text = "Version ${BuildConfig.VERSION_NAME}",
+                text = "Version ${uiState.versionName}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 13.sp,
             )
@@ -78,19 +85,11 @@ fun AboutCrawlSheet(
             Spacer(modifier = Modifier.height(24.dp))
 
             AboutSection(title = "What is Crawl?") {
-                AboutBody(
-                    "Crawl is an app made to bring the Wisconsin bar crawl scene to your phone. " +
-                        "See which Madison bars are busy, how long the lines are, and what deals " +
-                        "are running tonight, all in one place."
-                )
+                AboutBody(uiState.description)
             }
 
             AboutSection(title = "Our Goal") {
-                AboutBody(
-                    "Crawl's goal is to help students spend less time deciding where to go and " +
-                        "more time enjoying the night, by putting live crowd levels, deals, and a " +
-                        "shared crawl plan in one place."
-                )
+                AboutBody(uiState.goal)
             }
 
             AboutSection(title = "What You Can Do") {
@@ -101,7 +100,7 @@ fun AboutCrawlSheet(
             }
 
             AboutSection(title = "Meet the Team") {
-                TEAM.forEach { name -> TeamMemberRow(name) }
+                uiState.teamMembers.forEach { name -> TeamMemberRow(name) }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -119,17 +118,21 @@ fun AboutCrawlSheet(
                 textAlign = TextAlign.Center,
             )
         }
+
+        if (uiState.showEasterEgg) {
+            AlertDialog(
+                onDismissRequest = { viewModel.dismissEasterEgg() },
+                title = { Text("🎉 Easter Egg Unlocked!") },
+                text = { Text("You found Team T_23's secret celebration! Time for a legendary Madison crawl on State Street.") },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.dismissEasterEgg() }) {
+                        Text("Let's Go!")
+                    }
+                }
+            )
+        }
     }
 }
-
-/** The people who built Crawl. */
-private val TEAM = listOf(
-    "Amrita Sundaram",
-    "Anya Kachru",
-    "Arnav Garg",
-    "Kamron Williams",
-    "Nishka Shah",
-)
 
 @Composable
 private fun AboutSection(

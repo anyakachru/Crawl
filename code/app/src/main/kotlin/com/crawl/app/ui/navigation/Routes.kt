@@ -25,4 +25,6 @@ object Routes {
     fun pastCrawl(crawlId: String) = "$PAST_CRAWL/$crawlId"
     fun crawlPlanner(crawlId: String? = null) =
         if (crawlId == null) CRAWL_PLANNER else "$CRAWL_PLANNER?$ARG_CRAWL_ID=$crawlId"
+    fun camera(crawlId: String? = null) =
+        if (crawlId.isNullOrBlank()) CAMERA else "$CAMERA?$ARG_CRAWL_ID=$crawlId"
 }

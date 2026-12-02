@@ -37,8 +37,12 @@ import com.crawl.app.ui.state.CrawlProgress
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import com.crawl.app.ui.state.DealsViewModel
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import com.crawl.app.data.MockData
 import com.crawl.app.ui.screens.LoginScreen
 import com.crawl.app.ui.state.AuthViewModel
+import com.crawl.app.ui.state.CrawlViewModel
 
 // AI usage: I had AI help me build out some of these features (wiring the
 // map's preview card actions and Track my crawl into the screen) and help me
@@ -161,6 +165,10 @@ fun CrawlNavHost(
             ),
         ) { entry ->
             val crawlId = entry.arguments?.getString(Routes.ARG_CRAWL_ID)
+            val context = LocalContext.current
+            val crawlViewModel: CrawlViewModel = viewModel()
+            val crawlMemories by crawlViewModel.crawlMemories.collectAsStateWithLifecycle()
+
             androidx.compose.runtime.LaunchedEffect(crawlId) {
                 if (!crawlId.isNullOrBlank()) {
                     barsViewModel.loadCrawl(crawlId)
@@ -168,12 +176,23 @@ fun CrawlNavHost(
             }
             val activeCrawl = androidx.compose.runtime.remember(crawlId, savedCrawls) {
                 if (crawlId.isNullOrBlank()) null
-                else savedCrawls.find { it.id == crawlId } ?: com.crawl.app.data.MockData.getCrawl(crawlId)
+                else savedCrawls.find { it.id == crawlId } ?: MockData.getCrawl(crawlId)
             }
+
+            LaunchedEffect(activeCrawl?.id, currentUser?.uid) {
+                val activeId = activeCrawl?.id
+                if (!activeId.isNullOrBlank()) {
+                    crawlViewModel.loadMemories(context, activeId)
+                } else {
+                    crawlViewModel.clearMemories()
+                }
+            }
+
             CrawlPlannerScreen(
                 bars = bars,
                 crawlBarIds = crawlBarIds,
                 activeCrawl = activeCrawl,
+                crawlMemories = crawlMemories,
                 onAddBar = { barId: String -> barsViewModel.addToCrawl(barId) },
                 onRemoveBar = { barId: String -> barsViewModel.removeFromCrawl(barId) },
                 onMoveStop = { from: Int, to: Int -> barsViewModel.moveCrawlStop(from, to) },
@@ -196,6 +215,9 @@ fun CrawlNavHost(
                     navController.navigate(
                         Routes.crawlSummary(crawlId ?: activeCrawl?.id ?: "current")
                     )
+                },
+                onAddPhotoClicked = { targetCrawlId ->
+                    navController.navigate(Routes.camera(targetCrawlId))
                 }
             )
         }
@@ -312,9 +334,29 @@ fun CrawlNavHost(
             )
         }
 
-        composable(Routes.CAMERA) {
+        composable(
+            route = "${Routes.CAMERA}?${Routes.ARG_CRAWL_ID}={${Routes.ARG_CRAWL_ID}}",
+            arguments = listOf(
+                navArgument(Routes.ARG_CRAWL_ID) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            ),
+        ) { entry ->
+            val crawlId = entry.arguments?.getString(Routes.ARG_CRAWL_ID)
+            val context = LocalContext.current
+            val crawlViewModel: CrawlViewModel = viewModel()
             CameraScreen(
-                onBack = { navController.popBackStack() }
+                crawlId = crawlId,
+                onBack = { navController.popBackStack() },
+                onSaveMemoryPhoto = { tempUri, onComplete ->
+                    if (!crawlId.isNullOrBlank()) {
+                        crawlViewModel.saveMemoryPhoto(context, crawlId, tempUri, onComplete)
+                    } else {
+                        onComplete(false)
+                    }
+                }
             )
         }
 

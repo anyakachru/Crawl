@@ -29,9 +29,13 @@ import coil.compose.AsyncImage
 import com.crawl.app.ui.state.CameraViewModel
 import java.io.File
 
+import android.widget.Toast
+
 @Composable
 fun CameraScreen(
+    crawlId: String? = null,
     onBack: () -> Unit = {},
+    onSaveMemoryPhoto: (tempUri: Uri, onComplete: (Boolean) -> Unit) -> Unit = { _, done -> done(true) },
     cameraViewModel: CameraViewModel = viewModel()
 ) {
     var hasCameraPermission by remember { mutableStateOf(false) }
@@ -46,7 +50,12 @@ fun CameraScreen(
     }
 
     if (hasCameraPermission) {
-        CameraPreviewContent(onBack = onBack, cameraViewModel = cameraViewModel)
+        CameraPreviewContent(
+            crawlId = crawlId,
+            onBack = onBack,
+            onSaveMemoryPhoto = onSaveMemoryPhoto,
+            cameraViewModel = cameraViewModel
+        )
     } else {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -60,7 +69,9 @@ fun CameraScreen(
 // Camera capture and log logic generated with assistance from Gemini.
 @Composable
 fun CameraPreviewContent(
+    crawlId: String? = null,
     onBack: () -> Unit = {},
+    onSaveMemoryPhoto: (tempUri: Uri, onComplete: (Boolean) -> Unit) -> Unit = { _, done -> done(true) },
     cameraViewModel: CameraViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -71,6 +82,9 @@ fun CameraPreviewContent(
     var imageCapture: ImageCapture? by remember { mutableStateOf(null) }
     var capturedUri by remember { mutableStateOf<Uri?>(null) }
     var isCapturing by remember { mutableStateOf(false) }
+    var isSavingMemory by remember { mutableStateOf(false) }
+
+    val isMemoryMode = !crawlId.isNullOrBlank()
 
     Box(modifier = Modifier.fillMaxSize()) {
         AndroidView(
@@ -177,8 +191,12 @@ fun CameraPreviewContent(
         if (capturedUri != null) {
             var caption by remember { mutableStateOf("Captured on Crawl 🍻") }
             AlertDialog(
-                onDismissRequest = { capturedUri = null },
-                title = { Text("Photo Captured!") },
+                onDismissRequest = {
+                    if (!isSavingMemory) {
+                        capturedUri = null
+                    }
+                },
+                title = { Text(if (isMemoryMode) "Save Crawl Memory" else "Photo Captured!") },
                 text = {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -193,26 +211,58 @@ fun CameraPreviewContent(
                                 .clip(RoundedCornerShape(12.dp)),
                             contentScale = ContentScale.Crop
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedTextField(
-                            value = caption,
-                            onValueChange = { caption = it },
-                            label = { Text("Add a caption") },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        if (!isMemoryMode) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            OutlinedTextField(
+                                value = caption,
+                                onValueChange = { caption = it },
+                                label = { Text("Add a caption") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 },
                 confirmButton = {
-                    Button(onClick = {
-                        cameraViewModel.addPhotoPost(capturedUri.toString(), caption)
-                        capturedUri = null
-                        onBack()
-                    }) {
-                        Text("Post to Feed")
+                    Button(
+                        enabled = !isSavingMemory,
+                        onClick = {
+                            val uri = capturedUri ?: return@Button
+                            if (isMemoryMode) {
+                                isSavingMemory = true
+                                onSaveMemoryPhoto(uri) { success ->
+                                    isSavingMemory = false
+                                    if (success) {
+                                        capturedUri = null
+                                        onBack()
+                                    } else {
+                                        Toast.makeText(context, "Failed to save photo memory. Please try again.", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            } else {
+                                cameraViewModel.addPhotoPost(uri.toString(), caption)
+                                capturedUri = null
+                                onBack()
+                            }
+                        }
+                    ) {
+                        if (isSavingMemory) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Saving...")
+                        } else {
+                            Text(if (isMemoryMode) "Add to Crawl Memory" else "Post to Feed")
+                        }
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { capturedUri = null }) {
+                    TextButton(
+                        enabled = !isSavingMemory,
+                        onClick = { capturedUri = null }
+                    ) {
                         Text("Retake")
                     }
                 }

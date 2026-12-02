@@ -67,6 +67,9 @@ def plan_publish(output: dict, existing: dict[str, dict[str, set[str]]]) -> dict
             "event_count": len(events),
             "checked_at": updated_at,
         }
+        if bar.get("latitude") is not None and bar.get("longitude") is not None:
+            plan["bar_status"][bar_id]["latitude"] = bar["latitude"]    # lets the app show bars its own
+            plan["bar_status"][bar_id]["longitude"] = bar["longitude"]  # Google search missed
         if bar.get("socials"):   # only when found, so a run that can't reach the site keeps the old links
             plan["bar_status"][bar_id]["socials"] = bar["socials"]
         if bar["status"] not in SUCCESS_STATUSES:

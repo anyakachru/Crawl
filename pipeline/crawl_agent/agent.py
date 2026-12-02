@@ -188,6 +188,8 @@ def process_bar(
         "name": bar.name,
         "address": bar.address,
         "website": bar.website,
+        "latitude": bar.latitude,
+        "longitude": bar.longitude,
         "status": "",
         "found_by": None,        # "website", "gemini_link_pick" or "gemini_web_search"
         "pages_checked": [],
@@ -400,6 +402,7 @@ def run_agent(
             r = process_bar(bar, fetcher, extractor, storage, stats, today)
         except Exception as e:  # one bad site or API hiccup shouldn't stop the whole run
             r = {"place_id": bar.place_id, "name": bar.name, "address": bar.address, "website": bar.website,
+                 "latitude": bar.latitude, "longitude": bar.longitude,
                  "status": f"error: {e}", "pages_checked": [], "media_checked": [], "sources_used": [], "found_by": None, "deals": [], "events": [],
                  "socials": {}, "dropped": []}
         how = {"gemini_link_pick": " (Gemini picked the page)",

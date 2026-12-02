@@ -147,6 +147,13 @@ def test_blocked_file_on_the_hosting_address_is_read_from_the_bars_own_site():
                              "https://kk.example/uploads/night-by-night-specials.pdf"]           # same file, bar's site
 
 
+def test_bar_location_is_published_for_the_app():
+    bar = {"place_id": "uu", "name": "The Double U", "address": "a", "status": "no_deals_found",
+           "deals": [], "events": [], "latitude": 43.0747, "longitude": -89.3934}
+    status = plan_publish({"generated_at": "t", "bars": [bar]}, {})["bar_status"]["uu"]
+    assert (status["latitude"], status["longitude"]) == (43.0747, -89.3934)
+
+
 def test_socials_are_published_only_when_found():
     def bar(bar_id, socials):
         return {"place_id": bar_id, "name": bar_id, "address": "a", "status": "no_deals_found",

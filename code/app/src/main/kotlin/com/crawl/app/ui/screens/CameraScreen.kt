@@ -3,6 +3,7 @@ package com.crawl.app.ui.screens
 import android.Manifest
 import android.net.Uri
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.*
@@ -24,19 +25,14 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
-import com.crawl.app.ui.state.CameraViewModel
 import java.io.File
-
-import android.widget.Toast
 
 @Composable
 fun CameraScreen(
     crawlId: String? = null,
     onBack: () -> Unit = {},
     onSaveMemoryPhoto: (tempUri: Uri, onComplete: (Boolean) -> Unit) -> Unit = { _, done -> done(true) },
-    cameraViewModel: CameraViewModel = viewModel()
 ) {
     var hasCameraPermission by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -54,7 +50,6 @@ fun CameraScreen(
             crawlId = crawlId,
             onBack = onBack,
             onSaveMemoryPhoto = onSaveMemoryPhoto,
-            cameraViewModel = cameraViewModel
         )
     } else {
         Box(
@@ -72,7 +67,6 @@ fun CameraPreviewContent(
     crawlId: String? = null,
     onBack: () -> Unit = {},
     onSaveMemoryPhoto: (tempUri: Uri, onComplete: (Boolean) -> Unit) -> Unit = { _, done -> done(true) },
-    cameraViewModel: CameraViewModel = viewModel()
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -189,14 +183,13 @@ fun CameraPreviewContent(
 
         // Photo Preview Dialog Popup
         if (capturedUri != null) {
-            var caption by remember { mutableStateOf("Captured on Crawl 🍻") }
             AlertDialog(
                 onDismissRequest = {
                     if (!isSavingMemory) {
                         capturedUri = null
                     }
                 },
-                title = { Text(if (isMemoryMode) "Save Crawl Memory" else "Photo Captured!") },
+                title = { Text(if (isMemoryMode) "Save Crawl Memory" else "Photo Preview") },
                 text = {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -211,15 +204,6 @@ fun CameraPreviewContent(
                                 .clip(RoundedCornerShape(12.dp)),
                             contentScale = ContentScale.Crop
                         )
-                        if (!isMemoryMode) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            OutlinedTextField(
-                                value = caption,
-                                onValueChange = { caption = it },
-                                label = { Text("Add a caption") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
                     }
                 },
                 confirmButton = {
@@ -239,7 +223,6 @@ fun CameraPreviewContent(
                                     }
                                 }
                             } else {
-                                cameraViewModel.addPhotoPost(uri.toString(), caption)
                                 capturedUri = null
                                 onBack()
                             }
@@ -254,7 +237,7 @@ fun CameraPreviewContent(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Saving...")
                         } else {
-                            Text(if (isMemoryMode) "Add to Crawl Memory" else "Post to Feed")
+                            Text(if (isMemoryMode) "Add to Crawl Memory" else "Done")
                         }
                     }
                 },

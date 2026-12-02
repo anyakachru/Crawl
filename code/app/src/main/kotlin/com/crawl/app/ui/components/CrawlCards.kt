@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.crawl.app.data.Crawl
 import com.crawl.app.ui.theme.cardBorder
 
 /*
@@ -134,6 +135,80 @@ fun CrawlPhotoCard(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = "Open crawl",
                 tint = MaterialTheme.colorScheme.secondary,
+            )
+        }
+    }
+}
+
+/** Horizontal card for showing saved crawls in a LazyRow. */
+@Composable
+fun HorizontalSavedCrawlCard(
+    crawl: Crawl,
+    loadPhotoUrl: suspend (barId: String) -> String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val totalMinutes = crawl.totalMinutes
+    val hours = totalMinutes / 60
+    val mins = totalMinutes % 60
+    val durationText = if (hours == 0) "$mins mins" else if (mins == 0) "$hours hrs" else "$hours hrs $mins mins"
+
+    Card(
+        modifier = modifier
+            .width(200.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        border = cardBorder(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Photo of the crawl's first bar
+                val firstStop = crawl.stops.minByOrNull { it.order }
+                BarThumbnail(
+                    barId = firstStop?.barId.orEmpty(),
+                    barName = crawl.name,
+                    loadPhotoUrl = { id -> if (id.isEmpty()) null else loadPhotoUrl(id) },
+                    size = 36.dp,
+                )
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                Text(
+                    text = crawl.name,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "${crawl.stops.size} bars  •  Est. $durationText",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = crawl.date,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                fontSize = 11.sp
             )
         }
     }

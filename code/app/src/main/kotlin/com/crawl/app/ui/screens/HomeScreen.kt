@@ -22,7 +22,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Notifications
@@ -34,40 +33,35 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import com.crawl.app.ui.state.FriendsViewModel
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
 import com.crawl.app.data.Crawl
+import com.crawl.app.data.InAppNotification
 import com.crawl.app.data.MockData
-import com.crawl.app.data.Review
+import com.crawl.app.ui.components.HorizontalSavedCrawlCard
 import com.crawl.app.ui.state.AuthViewModel
+import com.crawl.app.ui.state.FriendsViewModel
 import com.crawl.app.ui.state.HomeViewModel
 import com.crawl.app.ui.theme.LocalIsDarkTheme
 import com.crawl.app.ui.theme.cardBorder
@@ -82,6 +76,10 @@ fun HomeScreen(
     onBuildCrawlClick: () -> Unit = {},
     onOpenCamera: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},
+    savedCrawls: List<Crawl> = emptyList(),
+    onSavedCrawlClick: (crawlId: String) -> Unit = {},
+    onSeeAllSavedCrawlsClick: () -> Unit = {},
+    loadPhotoUrl: suspend (barId: String) -> String? = { null },
     modifier: Modifier = Modifier,
     homeViewModel: HomeViewModel = viewModel(),
     authViewModel: AuthViewModel = viewModel(),
@@ -94,19 +92,6 @@ fun HomeScreen(
 
     if (uiState.showAddFriendsDialog) {
         AddFriendsDialog(onDismiss = { homeViewModel.hideAddFriendsDialog() })
-    }
-
-    if (uiState.showCreatePostDialog) {
-        CreatePostDialog(
-            onDismiss = { homeViewModel.hideCreatePostDialog() },
-            onOpenCamera = {
-                homeViewModel.hideCreatePostDialog()
-                onOpenCamera()
-            },
-            onPostCreated = { text, photoUrl ->
-                homeViewModel.createPost(text, photoUrl)
-            },
-        )
     }
 
     if (uiState.showNotificationsDialog) {
@@ -127,8 +112,44 @@ fun HomeScreen(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Compact Right-Aligned Social Actions (Notifications + Add Friends)
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val unreadCount = remember(uiState.notifications) {
+                    uiState.notifications.count { !it.read }
+                }
+
+                IconButton(onClick = { homeViewModel.showNotificationsDialog() }) {
+                    BadgedBox(
+                        badge = {
+                            if (unreadCount > 0) {
+                                Badge {
+                                    Text(if (unreadCount > 9) "9+" else unreadCount.toString())
+                                }
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = "Notifications",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                TextButton(onClick = { homeViewModel.showAddFriendsDialog() }) {
+                    Text("+ Add Friends", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
         // Always shown: the "Build my crawl" page can't be dismissed.
         item {
             HeroBanner(
@@ -158,61 +179,35 @@ fun HomeScreen(
             }
         }
 
-        // Section 2: Your Feed with Add Friends & Make a Post buttons
+        // Section 2: Saved Crawls
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            SectionHeader(
+                title = "Saved Crawls",
+                actionLabel = "See all",
+                onAction = onSeeAllSavedCrawlsClick,
+            )
+            Spacer(Modifier.height(8.dp))
+            if (savedCrawls.isEmpty()) {
                 Text(
-                    text = "Your Feed",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
+                    text = "No saved crawls yet. Start planning one!",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val unreadCount = remember(uiState.notifications) {
-                        uiState.notifications.count { !it.read }
-                    }
-
-                    IconButton(onClick = { homeViewModel.showNotificationsDialog() }) {
-                        BadgedBox(
-                            badge = {
-                                if (unreadCount > 0) {
-                                    Badge {
-                                        Text(if (unreadCount > 9) "9+" else unreadCount.toString())
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Notifications,
-                                contentDescription = "Notifications",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                    TextButton(onClick = { homeViewModel.showAddFriendsDialog() }) {
-                        Text("+ Add Friends", color = MaterialTheme.colorScheme.secondary)
-                    }
-                    Button(
-                        onClick = { homeViewModel.showCreatePostDialog() },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Text("Post", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            } else {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(savedCrawls, key = { it.id }) { crawl ->
+                        HorizontalSavedCrawlCard(
+                            crawl = crawl,
+                            loadPhotoUrl = loadPhotoUrl,
+                            onClick = { onSavedCrawlClick(crawl.id) },
+                        )
                     }
                 }
             }
-        }
-
-        items(uiState.feedReviews, key = { it.id }) { review ->
-            FeedCard(
-                review = review,
-                onBarClick = onBarClick,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
         }
     }
 }
@@ -261,7 +256,7 @@ private fun AddFriendsDialog(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                        CircularProgressIndicator(modifier = Modifier.size(28.dp))
                     }
                 } else if (searchQuery.isNotBlank() && searchResults.isEmpty()) {
                     Box(
@@ -311,84 +306,6 @@ private fun AddFriendsDialog(
         confirmButton = {
             Button(onClick = onDismiss) {
                 Text("Done", fontWeight = FontWeight.SemiBold)
-            }
-        },
-    )
-}
-
-@Composable
-private fun CreatePostDialog(
-    onDismiss: () -> Unit,
-    onOpenCamera: () -> Unit,
-    onPostCreated: (String, String?) -> Unit,
-) {
-    var postText by rememberSaveable { mutableStateOf("") }
-    var selectedBarName by rememberSaveable { mutableStateOf("Kollege Klub") }
-    var attachedPhotoUrl by rememberSaveable { mutableStateOf<String?>(null) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Share an Update", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                OutlinedTextField(
-                    value = selectedBarName,
-                    onValueChange = { selectedBarName = it },
-                    label = { Text("Bar / Location") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                )
-
-                OutlinedTextField(
-                    value = postText,
-                    onValueChange = { postText = it },
-                    placeholder = { Text("How's the line? What are you drinking?...") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(100.dp),
-                    shape = RoundedCornerShape(12.dp),
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedButton(
-                        onClick = onOpenCamera,
-                        shape = RoundedCornerShape(50),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.AddAPhoto,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Open Camera")
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (postText.isNotBlank()) {
-                        onPostCreated(postText, attachedPhotoUrl)
-                        onDismiss()
-                    }
-                },
-                enabled = postText.isNotBlank(),
-            ) {
-                Text("Post", fontWeight = FontWeight.SemiBold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
             }
         },
     )
@@ -620,10 +537,10 @@ private fun TrendingCrawlCardHorizontal(crawl: Crawl, onClick: () -> Unit, modif
 
 @Composable
 private fun NotificationsDialog(
-    notifications: List<com.crawl.app.data.InAppNotification>,
+    notifications: List<InAppNotification>,
     onDismiss: () -> Unit,
     onMarkAllRead: () -> Unit,
-    onNotificationClick: (com.crawl.app.data.InAppNotification) -> Unit,
+    onNotificationClick: (InAppNotification) -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -717,68 +634,6 @@ private fun NotificationsDialog(
             }
         }
     )
-}
-
-@Composable
-private fun FeedCard(review: Review, onBarClick: (String) -> Unit, modifier: Modifier = Modifier) {
-    val user = MockData.getUser(review.userId)
-    val bar = MockData.getBar(review.barId)
-    val containerColor = MaterialTheme.colorScheme.surface
-
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { if (bar != null) onBarClick(bar.id) },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = cardBorder(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = user?.displayName ?: "User",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = review.postedAgo,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (bar != null) {
-                Text(
-                    text = "at ${bar.name}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-            Text(
-                text = review.text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            if (review.photoUrl != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                ) {
-                    AsyncImage(
-                        model = review.photoUrl,
-                        contentDescription = "Post photo",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Preview(showBackground = true)

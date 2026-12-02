@@ -5,14 +5,19 @@ import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.crawl.app.data.Crawl
+import com.crawl.app.data.InAppNotification
 import com.crawl.app.data.MockData
 import com.crawl.app.data.Review
+import com.crawl.app.data.UserRepository
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 object SharedFeedStore {
     private val _reviews = MutableStateFlow(MockData.reviews)
@@ -30,32 +35,44 @@ data class HomeUiState(
     val trendingCrawls: List<Crawl> = MockData.trendingCrawls(),
     val feedReviews: List<Review> = emptyList(),
     val showAddFriendsDialog: Boolean = false,
-    val showCreatePostDialog: Boolean = false
+    val showCreatePostDialog: Boolean = false,
+    val showNotificationsDialog: Boolean = false,
+    val notifications: List<InAppNotification> = emptyList()
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val userRepository = UserRepository()
+    private val auth = FirebaseAuth.getInstance()
+    private var notifJob: Job? = null
 
     private val _isPlanBannerDismissed = MutableStateFlow(prefs.getBoolean(KEY_HERO_DISMISSED, false))
     private val _isBuildBannerDismissed = MutableStateFlow(prefs.getBoolean(KEY_BUILD_BANNER_DISMISSED, false))
     private val _showAddFriendsDialog = MutableStateFlow(false)
     private val _showCreatePostDialog = MutableStateFlow(false)
+    private val _showNotificationsDialog = MutableStateFlow(false)
+    private val _notifications = MutableStateFlow<List<InAppNotification>>(emptyList())
 
     val uiState: StateFlow<HomeUiState> = combine(
         _isPlanBannerDismissed,
         _isBuildBannerDismissed,
         SharedFeedStore.reviews,
         _showAddFriendsDialog,
-        _showCreatePostDialog
-    ) { planDismissed, buildDismissed, reviews, addFriends, createPost ->
+        _showCreatePostDialog,
+        _showNotificationsDialog,
+        _notifications
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
         HomeUiState(
-            isPlanBannerDismissed = planDismissed,
-            isBuildBannerDismissed = buildDismissed,
+            isPlanBannerDismissed = values[0] as Boolean,
+            isBuildBannerDismissed = values[1] as Boolean,
             trendingCrawls = MockData.trendingCrawls(),
-            feedReviews = reviews,
-            showAddFriendsDialog = addFriends,
-            showCreatePostDialog = createPost
+            feedReviews = values[2] as List<Review>,
+            showAddFriendsDialog = values[3] as Boolean,
+            showCreatePostDialog = values[4] as Boolean,
+            showNotificationsDialog = values[5] as Boolean,
+            notifications = values[6] as List<InAppNotification>
         )
     }.stateIn(
         scope = viewModelScope,
@@ -66,6 +83,48 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             feedReviews = SharedFeedStore.reviews.value
         )
     )
+
+    init {
+        startObservingNotifications()
+        auth.addAuthStateListener { startObservingNotifications() }
+    }
+
+    private fun startObservingNotifications() {
+        val uid = auth.currentUser?.uid.orEmpty()
+        notifJob?.cancel()
+        if (uid.isBlank()) {
+            _notifications.value = emptyList()
+            return
+        }
+        notifJob = viewModelScope.launch {
+            userRepository.observeNotifications(uid).collect { list ->
+                _notifications.value = list
+            }
+        }
+    }
+
+    fun showNotificationsDialog() {
+        _showNotificationsDialog.value = true
+    }
+
+    fun hideNotificationsDialog() {
+        _showNotificationsDialog.value = false
+    }
+
+    fun markNotificationRead(notificationId: String) {
+        val uid = auth.currentUser?.uid.orEmpty()
+        if (uid.isNotBlank() && notificationId.isNotBlank()) {
+            userRepository.markNotificationRead(uid, notificationId)
+        }
+    }
+
+    fun markAllNotificationsRead() {
+        val uid = auth.currentUser?.uid.orEmpty()
+        if (uid.isBlank()) return
+        _notifications.value
+            .filter { !it.read }
+            .forEach { userRepository.markNotificationRead(uid, it.id) }
+    }
 
     /** X on the "Where's the night taking you?" page. */
     fun dismissPlanBanner() {

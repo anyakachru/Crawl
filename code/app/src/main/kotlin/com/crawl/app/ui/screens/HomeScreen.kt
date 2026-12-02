@@ -25,8 +25,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -78,6 +81,7 @@ fun HomeScreen(
     onStartCrawlClick: () -> Unit,
     onBuildCrawlClick: () -> Unit = {},
     onOpenCamera: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     homeViewModel: HomeViewModel = viewModel(),
     authViewModel: AuthViewModel = viewModel(),
@@ -102,6 +106,21 @@ fun HomeScreen(
             onPostCreated = { text, photoUrl ->
                 homeViewModel.createPost(text, photoUrl)
             },
+        )
+    }
+
+    if (uiState.showNotificationsDialog) {
+        NotificationsDialog(
+            notifications = uiState.notifications,
+            onDismiss = { homeViewModel.hideNotificationsDialog() },
+            onMarkAllRead = { homeViewModel.markAllNotificationsRead() },
+            onNotificationClick = { notif ->
+                homeViewModel.markNotificationRead(notif.id)
+                if (notif.type == "CRAWL_INVITATION" && notif.crawlId.isNotBlank()) {
+                    homeViewModel.hideNotificationsDialog()
+                    onCrawlClick(notif.crawlId)
+                }
+            }
         )
     }
 
@@ -157,6 +176,27 @@ fun HomeScreen(
                     modifier = Modifier.weight(1f),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val unreadCount = remember(uiState.notifications) {
+                        uiState.notifications.count { !it.read }
+                    }
+
+                    IconButton(onClick = { homeViewModel.showNotificationsDialog() }) {
+                        BadgedBox(
+                            badge = {
+                                if (unreadCount > 0) {
+                                    Badge {
+                                        Text(if (unreadCount > 9) "9+" else unreadCount.toString())
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Notifications,
+                                contentDescription = "Notifications",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                     TextButton(onClick = { homeViewModel.showAddFriendsDialog() }) {
                         Text("+ Add Friends", color = MaterialTheme.colorScheme.secondary)
                     }
@@ -596,6 +636,107 @@ private fun TrendingCrawlCardHorizontal(crawl: Crawl, onClick: () -> Unit, modif
             )
         }
     }
+}
+
+@Composable
+private fun NotificationsDialog(
+    notifications: List<com.crawl.app.data.InAppNotification>,
+    onDismiss: () -> Unit,
+    onMarkAllRead: () -> Unit,
+    onNotificationClick: (com.crawl.app.data.InAppNotification) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Notifications", fontWeight = FontWeight.Bold)
+                if (notifications.any { !it.read }) {
+                    TextButton(onClick = onMarkAllRead) {
+                        Text("Mark all read", fontSize = 12.sp)
+                    }
+                }
+            }
+        },
+        text = {
+            if (notifications.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(160.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No notifications yet.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(320.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(notifications, key = { it.id }) { notif ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onNotificationClick(notif) },
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (!notif.read)
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                else
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = notif.title.ifBlank { "Notification" },
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (!notif.read) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primary)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = notif.message,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                if (notif.timestamp.isNotBlank()) {
+                                    Text(
+                                        text = notif.timestamp,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text("Close", fontWeight = FontWeight.SemiBold)
+            }
+        }
+    )
 }
 
 @Composable

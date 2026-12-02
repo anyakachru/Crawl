@@ -143,7 +143,7 @@ def find_bars_near(
                 place_id=place["id"],
                 name=name,
                 address=place.get("formattedAddress", ""),
-                website=fixed_website(name, place.get("websiteUri")),
+                website=place.get("websiteUri"),
             ))
         if len(places) >= PAGE_SIZE and tile.depth < MAX_DEPTH:
             waiting += tile.split()  # full tile: there are probably more bars in it
@@ -184,15 +184,6 @@ def is_hotel(place: dict) -> bool:
 def _simple(name: str) -> str:
     """"Wando's" -> "wandos", so small spelling differences don't matter."""
     return "".join(ch for ch in name.lower() if ch.isalnum())
-
-
-def fixed_website(name: str, website: str | None) -> str | None:
-    """The real website from config.WEBSITE_FIXES when Google lists a wrong one; otherwise Google's."""
-    simple = _simple(name)
-    for fix_name, fix_url in config.WEBSITE_FIXES.items():
-        if len(_simple(fix_name)) >= 4 and _simple(fix_name) in simple:
-            return fix_url
-    return website
 
 
 def merge_bar_lists(csv_bars: list[BarSite], places_bars: list[BarSite]) -> list[BarSite]:

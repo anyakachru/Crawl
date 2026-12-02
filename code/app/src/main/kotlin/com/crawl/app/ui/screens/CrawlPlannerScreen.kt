@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -17,23 +18,29 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.crawl.app.ui.state.FriendsViewModel
-import com.crawl.app.ui.state.NotificationViewModel
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.crawl.app.data.Bar
 import com.crawl.app.data.Crawl
+import com.crawl.app.data.MockData
 import com.crawl.app.ui.components.BarImagePlaceholder
-import androidx.compose.ui.graphics.Brush
+import com.crawl.app.ui.state.FriendsViewModel
+import com.crawl.app.ui.state.NotificationViewModel
+import com.crawl.app.ui.theme.cardBorder
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,6 +48,7 @@ fun CrawlPlannerScreen(
     bars: List<Bar> = emptyList(),
     crawlBarIds: List<String> = emptyList(),
     activeCrawl: Crawl? = null,
+    crawlMemories: List<File> = emptyList(),
     onAddBar: (String) -> Unit = {},
     onRemoveBar: (String) -> Unit = {},
     onMoveStop: (Int, Int) -> Unit = { _, _ -> },
@@ -48,10 +56,11 @@ fun CrawlPlannerScreen(
     onViewSummaryClicked: () -> Unit = {},
     isCrawlStarted: Boolean = false,
     onStartCrawl: () -> Unit = {},
+    onAddPhotoClicked: (crawlId: String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val itineraryBars = remember(crawlBarIds, bars) {
-        crawlBarIds.mapNotNull { id -> bars.find { it.id == id } ?: com.crawl.app.data.MockData.getBar(id) }
+        crawlBarIds.mapNotNull { id -> bars.find { it.id == id } ?: MockData.getBar(id) }
     }
 
     var stayTimes by remember { mutableStateOf(mapOf<String, Int>()) } // barId -> stay minutes
@@ -183,171 +192,318 @@ fun CrawlPlannerScreen(
     Scaffold(
         topBar = { PlannerHeader(firstBar = itineraryBars.firstOrNull()) },
     ) { paddingValues ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(16.dp),
+                .padding(paddingValues),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Header Info Card
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = activeCrawl?.name ?: "Bar Crawl Itinerary",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "${itineraryBars.size} Stops • Est. Total Duration: $durationText",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Section Label & Action Buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Itinerary Route",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
-                        onClick = { showInviteFriendsDialog = true },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    ) {
-                        Icon(Icons.Default.GroupAdd, contentDescription = "Invite Friends", modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Invite Friends", fontSize = 12.sp)
-                    }
-                    OutlinedButton(
-                        onClick = { showAddBarDialog = true },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = "Add Stop", modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Bar", fontSize = 12.sp)
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Stop List with Reordering & Swipe-to-Dismiss or Empty State
-            if (itineraryBars.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = "No bars in your crawl yet. Tap 'Add Bar' to start planning!",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    itemsIndexed(
-                        items = itineraryBars,
-                        key = { _, bar -> bar.id },
-                    ) { index, bar ->
-                        val currentStay = stayTimes[bar.id] ?: 45
-                        SwipeableCrawlStopCard(
-                            stopNumber = index + 1,
-                            bar = bar,
-                            stayMinutes = currentStay,
-                            canMoveUp = index > 0,
-                            canMoveDown = index < itineraryBars.size - 1,
-                            onMoveUp = {
-                                if (index > 0) {
-                                    onMoveStop(index, index - 1)
-                                }
-                            },
-                            onMoveDown = {
-                                if (index < itineraryBars.size - 1) {
-                                    onMoveStop(index, index + 1)
-                                }
-                            },
-                            onCycleStayTime = {
-                                val next = when (currentStay) {
-                                    30 -> 45
-                                    45 -> 60
-                                    60 -> 90
-                                    90 -> 120
-                                    else -> 30
-                                }
-                                stayTimes = stayTimes + (bar.id to next)
-                            },
-                            onRemove = {
-                                onRemoveBar(bar.id)
-                            },
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = activeCrawl?.name ?: "Bar Crawl Itinerary",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "${itineraryBars.size} Stops • Est. Total Duration: $durationText",
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            // Section Label & Action Buttons
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Itinerary Route",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(
+                            onClick = { showInviteFriendsDialog = true },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Icon(Icons.Default.GroupAdd, contentDescription = "Invite Friends", modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Invite Friends", fontSize = 12.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { showAddBarDialog = true },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = "Add Stop", modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Add Bar", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+
+            // Stop List or Empty State
+            if (itineraryBars.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "No bars in your crawl yet. Tap 'Add Bar' to start planning!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                itemsIndexed(
+                    items = itineraryBars,
+                    key = { _, bar -> bar.id },
+                ) { index, bar ->
+                    val currentStay = stayTimes[bar.id] ?: 45
+                    SwipeableCrawlStopCard(
+                        stopNumber = index + 1,
+                        bar = bar,
+                        stayMinutes = currentStay,
+                        canMoveUp = index > 0,
+                        canMoveDown = index < itineraryBars.size - 1,
+                        onMoveUp = {
+                            if (index > 0) {
+                                onMoveStop(index, index - 1)
+                            }
+                        },
+                        onMoveDown = {
+                            if (index < itineraryBars.size - 1) {
+                                onMoveStop(index, index + 1)
+                            }
+                        },
+                        onCycleStayTime = {
+                            val next = when (currentStay) {
+                                30 -> 45
+                                45 -> 60
+                                60 -> 90
+                                90 -> 120
+                                else -> 30
+                            }
+                            stayTimes = stayTimes + (bar.id to next)
+                        },
+                        onRemove = {
+                            onRemoveBar(bar.id)
+                        },
+                    )
+                }
+            }
 
             // Start the crawl (opens the Map, which checks if you're at the first bar)
             if (itineraryBars.isNotEmpty()) {
-                Button(
-                    onClick = onStartCrawl,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isCrawlStarted) "Crawl in progress · Open map" else "Start crawl",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+                item {
+                    Button(
+                        onClick = onStartCrawl,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isCrawlStarted) "Crawl in progress · Open map" else "Start crawl",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
             }
 
             // Action Buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                OutlinedButton(
-                    onClick = { showSaveDialog = true },
-                    enabled = itineraryBars.isNotEmpty(),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(if (activeCrawl != null) "Update Crawl" else "Save Crawl", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                }
+                    OutlinedButton(
+                        onClick = { showSaveDialog = true },
+                        enabled = itineraryBars.isNotEmpty(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp),
+                    ) {
+                        Text(if (activeCrawl != null) "Update Crawl" else "Save Crawl", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    }
 
-                Button(
-                    onClick = onViewSummaryClicked,
-                    enabled = itineraryBars.isNotEmpty(),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                ) {
-                    Text("Summary", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Button(
+                        onClick = onViewSummaryClicked,
+                        enabled = itineraryBars.isNotEmpty(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp),
+                    ) {
+                        Text("Summary", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            // Crawl Memories Section (for saved crawls)
+            if (activeCrawl != null && activeCrawl.id.isNotBlank()) {
+                item {
+                    CrawlMemoriesSection(
+                        crawlId = activeCrawl.id,
+                        memories = crawlMemories,
+                        onAddPhotoClicked = onAddPhotoClicked,
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CrawlMemoriesSection(
+    crawlId: String,
+    memories: List<File>,
+    onAddPhotoClicked: (crawlId: String) -> Unit,
+) {
+    var previewPhotoFile by remember { mutableStateOf<File?>(null) }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = cardBorder(),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Crawl Memories",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Capture the moments that made your night.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Button(
+                    onClick = { onAddPhotoClicked(crawlId) },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Add Photo",
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(text = "Add Photo", fontSize = 13.sp)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (memories.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "No memories yet. Add a photo from your crawl!",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "${memories.size} ${if (memories.size == 1) "photo" else "photos"}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                ) {
+                    items(memories, key = { it.absolutePath }) { photoFile ->
+                        Card(
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .size(110.dp)
+                                .clickable { previewPhotoFile = photoFile },
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        ) {
+                            AsyncImage(
+                                model = photoFile,
+                                contentDescription = "Crawl memory photo",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (previewPhotoFile != null) {
+        AlertDialog(
+            onDismissRequest = { previewPhotoFile = null },
+            confirmButton = {
+                TextButton(onClick = { previewPhotoFile = null }) {
+                    Text("Close")
+                }
+            },
+            title = { Text("Memory Preview") },
+            text = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(300.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AsyncImage(
+                        model = previewPhotoFile,
+                        contentDescription = "Full memory preview",
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+            },
+        )
     }
 }
 
@@ -543,7 +699,7 @@ private fun PlannerHeader(firstBar: Bar?) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.85f),
                     maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

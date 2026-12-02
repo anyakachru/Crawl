@@ -13,6 +13,7 @@ import com.google.android.libraries.places.api.Places
 import com.google.android.libraries.places.api.model.PhotoMetadata
 import com.google.android.libraries.places.api.model.Place
 import com.google.android.libraries.places.api.model.RectangularBounds
+import com.google.android.libraries.places.api.net.FetchPlaceRequest
 import com.google.android.libraries.places.api.net.FetchResolvedPhotoUriRequest
 import com.google.android.libraries.places.api.net.PlacesClient
 import com.google.android.libraries.places.api.net.SearchByTextRequest
@@ -44,7 +45,13 @@ import kotlin.math.sqrt
  * mock id. That way the bar's deals, reviews, and favorites still line up.
  * (Live deals from Firestore are matched to bars by id or name: LiveDeals.kt.)
  */
-class PlacesBarSource(context: Context, apiKey: String) : BarSource {
+class PlacesBarSource(
+    context: Context,
+    apiKey: String,
+    // Bars the deals pipeline found (Firestore). Google returns only 20 bars per search, so in
+    // crowded areas our own search misses some; these fill the gaps.
+    private val storedBars: suspend () -> List<StoredBar> = { emptyList() },
+) : BarSource {
 
     private val appContext = context.applicationContext
     private val client: PlacesClient
@@ -53,6 +60,10 @@ class PlacesBarSource(context: Context, apiKey: String) : BarSource {
     // these into real image URLs when someone opens a bar's details page,
     // so we don't pay for photos nobody looks at.
     private val photosByBarId = mutableMapOf<String, List<PhotoMetadata>>()
+
+    // Bars added from Firestore (our search missed them): our bar id -> Google place id, so we can
+    // ask Google for that one bar's photos when it's shown.
+    private val storedPlaceIds = mutableMapOf<String, String>()
 
     init {
         if (!Places.isInitialized()) {
@@ -78,12 +89,28 @@ class PlacesBarSource(context: Context, apiKey: String) : BarSource {
             distanceMeters(center.latitude, center.longitude, bar.latitude, bar.longitude)
 
         photosByBarId.clear()
+        storedPlaceIds.clear()
         val barsById = LinkedHashMap<String, Bar>() // the same bar can come back from two searches
         for (place in places) {
             val bar = place.toBar() ?: continue
             if (metersAway(bar) > SEARCH_RADIUS_METERS) continue // tiles are square, the search area is a circle
             if (barsById.putIfAbsent(bar.id, bar) == null) {
                 photosByBarId[bar.id] = place.photoMetadatas.orEmpty()
+            }
+        }
+
+        // Add bars the pipeline found that this search missed (e.g. on crowded State Street)
+        val stored = try {
+            storedBars()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList() // Firestore unavailable: just show what Google returned
+        }
+        for (missing in missingStoredBars(barsById.values.toList(), stored)) {
+            val bar = missing.toBar()
+            if (metersAway(bar) <= SEARCH_RADIUS_METERS && barsById.putIfAbsent(bar.id, bar) == null) {
+                storedPlaceIds[bar.id] = missing.barId
             }
         }
         return barsById.values.sortedBy { metersAway(it) }
@@ -124,13 +151,25 @@ class PlacesBarSource(context: Context, apiKey: String) : BarSource {
     }
 
     override suspend fun loadPhotoUrls(barId: String, max: Int): List<String> {
-        val photos = photosByBarId[barId].orEmpty().take(minOf(max, MAX_PHOTOS))
+        val known = photosByBarId[barId]
+            ?: storedPlaceIds[barId]?.let { placeId -> photoInfoFor(placeId).also { photosByBarId[barId] = it } }
+        val photos = known.orEmpty().take(minOf(max, MAX_PHOTOS))
         return photos.mapNotNull { photo ->
             val request = FetchResolvedPhotoUriRequest.builder(photo)
                 .setMaxWidth(1000)
                 .build()
             client.fetchResolvedPhotoUri(request).await().uri?.toString()
         }
+    }
+
+    /** Photo info for one bar by its Google place id (one billed lookup; only for bars our search missed). */
+    private suspend fun photoInfoFor(placeId: String): List<PhotoMetadata> = try {
+        client.fetchPlace(FetchPlaceRequest.newInstance(placeId, listOf(Place.Field.PHOTO_METADATAS)))
+            .await().place.photoMetadatas.orEmpty()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        emptyList() // no photo: the app shows its placeholder
     }
 
     /** Turns a Google Place into our Bar model. Returns null if it has no location. */
@@ -153,6 +192,29 @@ class PlacesBarSource(context: Context, apiKey: String) : BarSource {
             priceLevel = priceLevel ?: mock?.priceLevel ?: 1,
             // Crowd info comes from our users, not Google. Default to Low
             // until someone reports otherwise.
+            crowdLevel = mock?.crowdLevel ?: CrowdLevel.LOW,
+            waitMinutes = mock?.waitMinutes ?: 0,
+            popularDrinks = mock?.popularDrinks.orEmpty(),
+            description = mock?.description.orEmpty(),
+            isFeatured = mock?.isFeatured ?: false,
+            presenceRadiusMeters = mock?.presenceRadiusMeters ?: DEFAULT_PRESENCE_RADIUS_METERS,
+        )
+    }
+
+    /** A bar from Firestore that our search missed. Google's photos, rating and hours aren't stored. */
+    private fun StoredBar.toBar(): Bar {
+        val mock = findMatchingMockBar(name)
+        return Bar(
+            id = mock?.id ?: barId,
+            name = name,
+            address = address.ifBlank { mock?.address.orEmpty() },
+            latitude = latitude,
+            longitude = longitude,
+            hours = "Hours unavailable",
+            categories = mock?.categories ?: emptyList(),
+            rating = mock?.rating ?: 0.0,
+            reviewCount = mock?.reviewCount ?: 0,
+            priceLevel = mock?.priceLevel ?: 1,
             crowdLevel = mock?.crowdLevel ?: CrowdLevel.LOW,
             waitMinutes = mock?.waitMinutes ?: 0,
             popularDrinks = mock?.popularDrinks.orEmpty(),

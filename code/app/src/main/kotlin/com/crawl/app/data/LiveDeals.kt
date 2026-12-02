@@ -191,6 +191,35 @@ fun titleWithPrice(title: String, price: Double?): String {
     return "$label $title"
 }
 
+/** A bar the pipeline found and saved in Firestore (bar_status), with where it is. */
+data class StoredBar(
+    val barId: String,
+    val name: String,
+    val address: String,
+    val latitude: Double,
+    val longitude: Double,
+    val checkedAt: String,   // when the pipeline last saw it, e.g. "2026-12-01T14:05:00+00:00"
+)
+
+/**
+ * Stored bars that [have] doesn't include yet (matched by id or name, like deals), and that the
+ * pipeline saw in the last [maxAgeDays] days (so a bar that closed or moved away drops off).
+ */
+fun missingStoredBars(
+    have: List<Bar>,
+    stored: List<StoredBar>,
+    today: LocalDate = LocalDate.now(),
+    maxAgeDays: Long = 14,
+): List<StoredBar> {
+    val ids = have.map { it.id }.toSet()
+    val names = have.map { simplifyName(it.name) }
+    val oldest = today.minusDays(maxAgeDays).toString()   // ISO dates compare as text
+    return stored
+        .filter { it.checkedAt.take(10) >= oldest }
+        .filter { s -> s.barId !in ids && names.none { namesMatch(it, simplifyName(s.name)) } }
+        .distinctBy { simplifyName(it.name) }
+}
+
 /** "Wando's" -> "wandos", "KOLLEGE KLUB" -> "kollegeklub" */
 fun simplifyName(name: String): String = name.lowercase().filter { it.isLetterOrDigit() }
 

@@ -44,6 +44,8 @@ class BarSite:
     website: str | None  # None if Google has no website for the bar
     extra_urls: list[str] = field(default_factory=list)   # pages to always check (from bars.csv)
     backup_urls: list[str] = field(default_factory=list)  # tried in order only if nothing was found
+    latitude: float | None = None     # where the bar is (from Google), so the app can show bars its own
+    longitude: float | None = None    # search missed
 
 
 def distance_meters(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -144,6 +146,8 @@ def find_bars_near(
                 name=name,
                 address=place.get("formattedAddress", ""),
                 website=place.get("websiteUri"),
+                latitude=loc["latitude"],
+                longitude=loc["longitude"],
             ))
         if len(places) >= PAGE_SIZE and tile.depth < MAX_DEPTH:
             waiting += tile.split()  # full tile: there are probably more bars in it

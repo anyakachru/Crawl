@@ -16,10 +16,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,15 +55,16 @@ fun crowdColor(level: CrowdLevel): Color = when (level) {
     CrowdLevel.HIGH -> Color(0xFFC62828)
 }
 
-/** Pin fill for a bar nobody is checked in at yet. */
-val NO_CROWD_DATA_COLOR = Color.White
+/** Pin fill for a bar nobody is checked in at yet: beige-white on the dark map, mid gray on the light map. */
+fun noCrowdDataColor(isDarkTheme: Boolean): Color =
+    if (isDarkTheme) Color(0xFFF2EBDD) else Color(0xFF9E9E9E)
 
 /**
  * Map pin color from real crowd data (check-ins + recent reports, see BarsViewModel):
- * white = no data yet, then green / yellow / red. Never uses mock crowd levels.
+ * no data yet = noCrowdDataColor(), then green / yellow / red. Never uses mock crowd levels.
  */
-fun crowdPinColor(bar: Bar): Color =
-    if (bar.hasCrowdData) crowdColor(bar.crowdLevel) else NO_CROWD_DATA_COLOR
+fun crowdPinColor(bar: Bar, isDarkTheme: Boolean): Color =
+    if (bar.hasCrowdData) crowdColor(bar.crowdLevel) else noCrowdDataColor(isDarkTheme)
 
 /** Where a bar's crowd level came from, e.g. "6 here · 2 reports". */
 fun crowdSourceText(bar: Bar): String = listOfNotNull(
@@ -77,7 +80,7 @@ fun priceString(level: Int): String = "$".repeat(level.coerceIn(1, 3))
 
 /**
  * The "Medium · 6 here · 2 reports" chip for a bar. Shows nothing without real
- * crowd data (same rule as the white map pin), so we never show a guess.
+ * crowd data (same rule as the no-data map pin), so we never show a guess.
  */
 @Composable
 fun CrowdBadge(bar: Bar, modifier: Modifier = Modifier) {
@@ -219,6 +222,8 @@ fun BarListCard(
     modifier: Modifier = Modifier,
     topDeal: String? = null,
     isFavorite: Boolean = false,
+    // Tapping the heart adds/removes the bar from favorites without opening it.
+    onToggleFavorite: () -> Unit = {},
 ) {
     Card(
         modifier = modifier
@@ -229,63 +234,61 @@ fun BarListCard(
         border = cardBorder(),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                BarCoverPhoto(
-                    bar = bar,
-                    letterStyle = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(RoundedCornerShape(12.dp)),
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = bar.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = priceString(bar.priceLevel),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    RatingRow(bar.rating, bar.reviewCount)
+        Row(
+            Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BarCoverPhoto(
+                bar = bar,
+                letterStyle = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = bar.categories.joinToString(" · ") { it.label },
-                        style = MaterialTheme.typography.bodySmall,
+                        text = bar.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = priceString(bar.priceLevel),
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                RatingRow(bar.rating, bar.reviewCount)
+                Text(
+                    text = bar.categories.joinToString(" · ") { it.label },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                CrowdBadge(bar)
+                if (topDeal != null) {
+                    Text(
+                        text = "🔥 $topDeal",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    CrowdBadge(bar)
-                    if (topDeal != null) {
-                        Text(
-                            text = "🔥 $topDeal",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
             }
 
-            if (isFavorite) {
+            IconButton(onClick = onToggleFavorite, modifier = Modifier.align(Alignment.Top)) {
                 Icon(
-                    imageVector = Icons.Filled.Favorite,
-                    contentDescription = "Favorite",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(12.dp)
-                        .size(18.dp),
+                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = if (isFavorite) "Remove ${bar.name} from favorites" else "Add ${bar.name} to favorites",
+                    tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
                 )
             }
         }

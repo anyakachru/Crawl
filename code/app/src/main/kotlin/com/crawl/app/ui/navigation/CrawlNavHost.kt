@@ -19,6 +19,7 @@ import com.crawl.app.data.metersFromBar
 import com.crawl.app.data.rememberCurrentLocation
 import com.crawl.app.ui.screens.BuildCrawlScreen
 import com.crawl.app.data.dealsForBar
+import com.crawl.app.data.socialsForBar
 import com.crawl.app.ui.screens.BarDetailsScreen
 import com.crawl.app.ui.screens.BrowseScreen
 import com.crawl.app.ui.screens.CameraScreen
@@ -67,6 +68,7 @@ fun CrawlNavHost(
     // Live deals from Firestore (published weekly by the LLM pipeline)
     val dealsViewModel: DealsViewModel = viewModel()
     val liveDeals by dealsViewModel.liveDeals.collectAsStateWithLifecycle()
+    val barSocials by dealsViewModel.barSocials.collectAsStateWithLifecycle()
 
     NavHost(
         navController = navController,
@@ -116,6 +118,7 @@ fun CrawlNavHost(
                 onBarClick = openBar,
                 liveDeals = liveDeals,
                 favoriteBarIds = favoriteBarIds,
+                onToggleFavorite = barsViewModel::toggleFavorite,
             )
         }
 
@@ -230,6 +233,7 @@ fun CrawlNavHost(
                     barsViewModel.loadCrawl(crawlId)
                     navController.navigate(Routes.crawlPlanner(crawlId))
                 },
+                onDeleteCrawl = barsViewModel::deleteCrawl,
                 onBack = { navController.popBackStack() },
                 loadPhotoUrl = barsViewModel::loadCoverPhotoUrl,
             )
@@ -283,6 +287,7 @@ fun CrawlNavHost(
                     isFavorite = bar.id in favoriteBarIds,
                     photoUrls = photoUrls,
                     deals = dealsForBar(bar, liveDeals),
+                    socials = socialsForBar(bar, barSocials),
                     onBack = { navController.popBackStack() },
                     onToggleFavorite = { barsViewModel.toggleFavorite(bar.id) },
                     onReportCrowd = { level ->

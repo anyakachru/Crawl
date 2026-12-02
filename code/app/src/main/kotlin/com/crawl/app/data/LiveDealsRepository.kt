@@ -8,6 +8,7 @@ import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.tasks.await
 
 /**
  * Reads the deals the LLM pipeline published to Firestore.
@@ -27,9 +28,40 @@ class LiveDealsRepository(private val db: FirebaseFirestore = Firebase.firestore
         awaitClose { registration.remove() }
     }
 
+    /** Each bar's social links from bar_status (written by the pipeline). */
+    fun observeSocials(): Flow<List<BarSocials>> = callbackFlow {
+        val registration = db.collection("bar_status").addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                Log.w(TAG, "Couldn't load bar socials; keeping what we have", error)
+                return@addSnapshotListener
+            }
+            trySend(snapshot?.documents?.mapNotNull { it.toBarSocials() }.orEmpty())
+        }
+        awaitClose { registration.remove() }
+    }
+
+    /** Every bar the pipeline saved with a location (one read when the bar list loads). */
+    suspend fun loadStoredBars(): List<StoredBar> =
+        db.collection("bar_status").get().await().documents.mapNotNull { it.toStoredBar() }
+
     private companion object {
         const val TAG = "LiveDealsRepository"
     }
+}
+
+private fun DocumentSnapshot.toStoredBar(): StoredBar? {
+    val latitude = getDouble("latitude") ?: return null
+    val longitude = getDouble("longitude") ?: return null
+    val name = getString("name") ?: return null
+    return StoredBar(id, name, getString("address").orEmpty(), latitude, longitude, getString("checked_at").orEmpty())
+}
+
+private fun DocumentSnapshot.toBarSocials(): BarSocials? {
+    val links = (get("socials") as? Map<*, *>)
+        ?.mapNotNull { (key, value) -> if (key is String && value is String) key to value else null }
+        ?.toMap()
+    if (links.isNullOrEmpty()) return null
+    return BarSocials(barId = id, barName = getString("name").orEmpty(), links = links)
 }
 
 private fun DocumentSnapshot.toLiveDeal(): LiveDeal? {

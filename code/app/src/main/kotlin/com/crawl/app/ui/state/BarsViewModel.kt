@@ -14,6 +14,7 @@ import com.crawl.app.data.CrawlStatus
 import com.crawl.app.data.CrawlStop
 import com.crawl.app.data.CrowdLevel
 import com.crawl.app.data.CrowdRepository
+import com.crawl.app.data.LiveDealsRepository
 import com.crawl.app.data.MockBarSource
 import com.crawl.app.data.MockData
 import com.crawl.app.data.PlacesBarSource
@@ -67,7 +68,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     val isUsingLiveData: Boolean = BuildConfig.MAPS_API_KEY.isNotBlank()
 
     private val source: BarSource =
-        if (isUsingLiveData) PlacesBarSource(application, BuildConfig.MAPS_API_KEY)
+        if (isUsingLiveData) PlacesBarSource(application, BuildConfig.MAPS_API_KEY) { LiveDealsRepository().loadStoredBars() }
         else MockBarSource()
 
     private val userRepository = UserRepository()
@@ -112,7 +113,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
 
     // Combined public bars StateFlow so Places loads never overwrite crowd data.
     // Crowd level comes ONLY from real users: check-ins and recent "Report Crowd"
-    // taps (never mock data). With neither, the pin is white and the badge is hidden.
+    // taps (never mock data). With neither, the pin uses the no-data color and the badge is hidden.
     val bars: StateFlow<List<Bar>> = combine(_baseBars, liveCrowd) { baseBars, live ->
         baseBars.map { bar ->
             val people = live.headcounts[bar.id] ?: 0
@@ -527,6 +528,19 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
             ?: MockData.getCrawl(crawlId)
         if (crawl != null) {
             _crawlBarIds.value = crawl.stops.map { it.barId }
+        }
+    }
+
+    fun deleteCrawl(crawlId: String) {
+        val uid = authRepository.currentUser?.uid.orEmpty()
+        _savedCrawls.update { list -> list.filter { it.id != crawlId } }
+        persistLocalCrawls(uid, _savedCrawls.value)
+
+        if (uid.isNotBlank()) {
+            viewModelScope.launch {
+                crawlRepository.deleteCrawl(uid, crawlId)
+                    .onFailure { Log.e(TAG, "Firestore deleteCrawl failed", it) }
+            }
         }
     }
 

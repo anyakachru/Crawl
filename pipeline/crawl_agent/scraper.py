@@ -131,6 +131,63 @@ def all_site_links(html: str, base_url: str, limit: int = 150) -> list[tuple[str
     return [(text, url) for url, text in list(links.items())[:limit]]
 
 
+SOCIAL_SITES = {   # app button -> websites it covers
+    "instagram": ("instagram.com",),
+    "facebook": ("facebook.com", "fb.com"),
+    "tiktok": ("tiktok.com",),
+    "x": ("x.com", "twitter.com"),
+}
+# Links to one post or a share button, not the bar's own page
+NOT_A_PROFILE = ("sharer", "share", "intent", "p", "reel", "reels", "video", "events", "photo", "photos",
+                 "watch", "hashtag", "explore", "plugins", "dialog", "tr", "status", "home.php", "groups")
+
+
+# Hosts in a page's code that are never a bar's own website (fonts, scripts, analytics, ...)
+NOT_A_BAR_SITE = ("googleapis", "gstatic", "google.", "w3.org", "schema.org", "cloudflare", "jsdelivr", "jquery",
+                  "gravatar", "wordpress.", "wp.com", "typekit", "fontawesome", "cdn", "static", "doubleclick",
+                  "googletagmanager", "analytics", "youtube", "vimeo", "apple.com", "microsoft", "adobe",
+                  "squarespace.com", "wix.com", "wixstatic", "godaddy", "shopify", "stripe", "paypal")
+_URL_IN_HTML = re.compile(r"https?://[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+
+
+def other_site_links(html: str, base_url: str, limit: int = config.MAX_LINKED_SITES) -> list[str]:
+    """
+    Homepages of other websites this page points to, e.g. a landing page's "Enter website" buttons.
+    Looks at links first, then any web address in the page's code (some buttons only have it there).
+    """
+    site = urlparse(base_url).netloc.lower().removeprefix("www.")
+    found: list[str] = []
+    candidates = [urljoin(base_url, a["href"]) for a in BeautifulSoup(html, "html.parser").find_all("a", href=True)]
+    candidates += _URL_IN_HTML.findall(html)
+    for url in candidates:
+        parsed = urlparse(url)
+        host = parsed.netloc.lower().removeprefix("www.")
+        if parsed.scheme not in ("http", "https") or not host or host == site or is_unreadable(url):
+            continue
+        if any(word in host for word in NOT_A_BAR_SITE):
+            continue
+        home = f"{parsed.scheme}://{parsed.netloc}/"
+        if home not in found:
+            found.append(home)
+    return found[:limit]
+
+
+def find_social_links(html: str, base_url: str) -> dict[str, str]:
+    """The bar's Instagram / Facebook / TikTok / X pages linked on its website, e.g. {"instagram": url}."""
+    found: dict[str, str] = {}
+    for a in BeautifulSoup(html, "html.parser").find_all("a", href=True):
+        url = urljoin(base_url, a["href"].strip())
+        parsed = urlparse(url)
+        host = parsed.netloc.lower().removeprefix("www.").removeprefix("m.")
+        parts = [p for p in parsed.path.split("/") if p]
+        if parsed.scheme not in ("http", "https") or not parts or parts[0].lower() in NOT_A_PROFILE:
+            continue
+        for name, sites in SOCIAL_SITES.items():
+            if name not in found and any(host == s or host.endswith("." + s) for s in sites):
+                found[name] = f"https://{parsed.netloc}{parsed.path}"
+    return found
+
+
 class PoliteFetcher:
     """Downloads pages while respecting robots.txt and rate limits."""
 

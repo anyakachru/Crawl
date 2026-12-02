@@ -46,7 +46,8 @@ import com.crawl.app.data.dealsForBar
  * Search field + category filter chips + vertical list of bar cards.
  * Typing filters live by name, address, drink, or category; supports multiple category filters at once; tapping a selected chip
  * removes that filter, while All clears all active filters. Tapping a card calls
- * onBarClick(barId), which the NavHost routes to Bar Details.
+ * onBarClick(barId), which the NavHost routes to Bar Details. The heart on each
+ * card adds or removes that bar from favorites without leaving the list.
  */
 
 @Composable
@@ -56,6 +57,7 @@ fun BrowseScreen(
     modifier: Modifier = Modifier,
     liveDeals: List<LiveDeal> = emptyList(),   // from Firestore; empty = mock deals
     favoriteBarIds: Set<String> = emptySet(),
+    onToggleFavorite: (barId: String) -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedCategories by remember {
@@ -180,6 +182,7 @@ fun BrowseScreen(
                             "${it.title} · ${it.dayOfWeek}"
                         },
                         isFavorite = bar.id in favoriteBarIds,
+                        onToggleFavorite = { onToggleFavorite(bar.id) },
                     )
                 }
             }

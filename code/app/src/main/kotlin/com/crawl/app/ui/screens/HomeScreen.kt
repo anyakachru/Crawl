@@ -129,18 +129,15 @@ fun HomeScreen(
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        if (!uiState.isPlanBannerDismissed || !uiState.isBuildBannerDismissed) {
-            item {
-                HeroBanner(
-                    userName = firstName,
-                    showPlanCard = !uiState.isPlanBannerDismissed,
-                    showBuildCard = !uiState.isBuildBannerDismissed,
-                    onStartCrawlClick = onStartCrawlClick,
-                    onBuildCrawlClick = onBuildCrawlClick,
-                    onDismissPlan = { homeViewModel.dismissPlanBanner() },
-                    onDismissBuild = { homeViewModel.dismissBuildBanner() },
-                )
-            }
+        // Always shown: the "Build my crawl" page can't be dismissed.
+        item {
+            HeroBanner(
+                userName = firstName,
+                showPlanCard = !uiState.isPlanBannerDismissed,
+                onStartCrawlClick = onStartCrawlClick,
+                onBuildCrawlClick = onBuildCrawlClick,
+                onDismissPlan = { homeViewModel.dismissPlanBanner() },
+            )
         }
 
         // Section 1: Trending Crawls
@@ -399,29 +396,27 @@ private fun CreatePostDialog(
 
 /**
  * The top-of-Home banner. Swipe right for page 2, "Let Crawl build your crawl",
- * which opens the Build Crawl screen. Each page's X hides only that page; once
- * only one page is left it shows on its own, without page dots.
+ * which opens the Build Crawl screen. Only page 1 has an X; page 2 is always
+ * there, and once page 1 is closed it shows on its own, without page dots.
  */
 @Composable
 private fun HeroBanner(
     userName: String,
     showPlanCard: Boolean,
-    showBuildCard: Boolean,
     onStartCrawlClick: () -> Unit,
     onBuildCrawlClick: () -> Unit,
     onDismissPlan: () -> Unit,
-    onDismissBuild: () -> Unit,
 ) {
     val pages = buildList {
         if (showPlanCard) add(0)
-        if (showBuildCard) add(1)
+        add(1)
     }
     val pagerState = rememberPagerState(pageCount = { pages.size })
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         HorizontalPager(state = pagerState, verticalAlignment = Alignment.Top) { index ->
             when (pages[index]) {
                 0 -> PlanCrawlCard(userName, onStartCrawlClick, onDismissPlan)
-                else -> BuildCrawlCard(onBuildCrawlClick, onDismissBuild)
+                else -> BuildCrawlCard(onBuildCrawlClick)
             }
         }
         // Page dots, so people know they can swipe (only when there are two pages).
@@ -441,9 +436,12 @@ private fun HeroBanner(
     }
 }
 
-/** Page 2 of the banner: opens "Build my crawl". Same layout as page 1 so the pages are the same height. */
+/**
+ * Page 2 of the banner: opens "Build my crawl". It has no X or tag on purpose,
+ * so it's always on Home.
+ */
 @Composable
-private fun BuildCrawlCard(onBuildCrawlClick: () -> Unit, onDismiss: () -> Unit) {
+private fun BuildCrawlCard(onBuildCrawlClick: () -> Unit) {
     val gradient = Brush.linearGradient(
         listOf(MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.primary)
     )
@@ -456,24 +454,6 @@ private fun BuildCrawlCard(onBuildCrawlClick: () -> Unit, onDismiss: () -> Unit)
             .padding(22.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(shape = RoundedCornerShape(50), color = Color.Black.copy(alpha = 0.2f)) {
-                    Text(
-                        text = "🪄 New",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
-                    Icon(imageVector = Icons.Default.Close, contentDescription = "Dismiss", tint = Color.White)
-                }
-            }
             Text(
                 text = "Let Crawl build your crawl",
                 style = MaterialTheme.typography.headlineSmall,

@@ -29,9 +29,8 @@ object SharedFeedStore {
 }
 
 data class HomeUiState(
-    // The two banner pages are dismissed separately: X on one page keeps the other.
+    // Only the "Plan a Crawl" page can be dismissed; the "Build my crawl" page is always shown.
     val isPlanBannerDismissed: Boolean = false,
-    val isBuildBannerDismissed: Boolean = false,
     val trendingCrawls: List<Crawl> = MockData.trendingCrawls(),
     val feedReviews: List<Review> = emptyList(),
     val showAddFriendsDialog: Boolean = false,
@@ -48,7 +47,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private var notifJob: Job? = null
 
     private val _isPlanBannerDismissed = MutableStateFlow(prefs.getBoolean(KEY_HERO_DISMISSED, false))
-    private val _isBuildBannerDismissed = MutableStateFlow(prefs.getBoolean(KEY_BUILD_BANNER_DISMISSED, false))
     private val _showAddFriendsDialog = MutableStateFlow(false)
     private val _showCreatePostDialog = MutableStateFlow(false)
     private val _showNotificationsDialog = MutableStateFlow(false)
@@ -56,7 +54,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     val uiState: StateFlow<HomeUiState> = combine(
         _isPlanBannerDismissed,
-        _isBuildBannerDismissed,
         SharedFeedStore.reviews,
         _showAddFriendsDialog,
         _showCreatePostDialog,
@@ -66,20 +63,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         @Suppress("UNCHECKED_CAST")
         HomeUiState(
             isPlanBannerDismissed = values[0] as Boolean,
-            isBuildBannerDismissed = values[1] as Boolean,
             trendingCrawls = MockData.trendingCrawls(),
-            feedReviews = values[2] as List<Review>,
-            showAddFriendsDialog = values[3] as Boolean,
-            showCreatePostDialog = values[4] as Boolean,
-            showNotificationsDialog = values[5] as Boolean,
-            notifications = values[6] as List<InAppNotification>
+            feedReviews = values[1] as List<Review>,
+            showAddFriendsDialog = values[2] as Boolean,
+            showCreatePostDialog = values[3] as Boolean,
+            showNotificationsDialog = values[4] as Boolean,
+            notifications = values[5] as List<InAppNotification>
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = HomeUiState(
             isPlanBannerDismissed = prefs.getBoolean(KEY_HERO_DISMISSED, false),
-            isBuildBannerDismissed = prefs.getBoolean(KEY_BUILD_BANNER_DISMISSED, false),
             feedReviews = SharedFeedStore.reviews.value
         )
     )
@@ -132,12 +127,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _isPlanBannerDismissed.value = true
     }
 
-    /** X on the "Let Crawl build your crawl" page. */
-    fun dismissBuildBanner() {
-        prefs.edit().putBoolean(KEY_BUILD_BANNER_DISMISSED, true).apply()
-        _isBuildBannerDismissed.value = true
-    }
-
     fun showAddFriendsDialog() {
         _showAddFriendsDialog.value = true
     }
@@ -171,6 +160,5 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
         private const val PREFS_NAME = "crawl_prefs"
         private const val KEY_HERO_DISMISSED = "hero_dismissed" // the Plan a Crawl page
-        private const val KEY_BUILD_BANNER_DISMISSED = "build_banner_dismissed"
     }
 }

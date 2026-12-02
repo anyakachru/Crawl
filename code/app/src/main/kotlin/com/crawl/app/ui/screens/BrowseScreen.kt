@@ -23,31 +23,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.crawl.app.data.Bar
 import com.crawl.app.data.BarCategory
 import com.crawl.app.data.MockData
 import com.crawl.app.ui.components.BarListCard
 import com.crawl.app.data.LiveDeal
 import com.crawl.app.data.dealsForBar
+import com.crawl.app.ui.state.BrowseViewModel
 
 /*
  * BrowseScreen  (AC-05)
  *
- * Search field + category filter chips + vertical list of bar cards.
- * Typing filters live by name, address, drink, or category; supports multiple category filters at once; tapping a selected chip
- * removes that filter, while All clears all active filters. Tapping a card calls
- * onBarClick(barId), which the NavHost routes to Bar Details. The heart on each
- * card adds or removes that bar from favorites without leaving the list.
+ * Managed by BrowseViewModel.
  */
 
 @Composable
@@ -58,29 +54,15 @@ fun BrowseScreen(
     liveDeals: List<LiveDeal> = emptyList(),   // from Firestore; empty = mock deals
     favoriteBarIds: Set<String> = emptySet(),
     onToggleFavorite: (barId: String) -> Unit = {},
+    viewModel: BrowseViewModel = viewModel(),
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var selectedCategories by remember {
-        mutableStateOf(emptySet<BarCategory>())
-    }
-    var showOnlyFavorites by rememberSaveable { mutableStateOf(false) }
+    val uiState by viewModel.uiState.collectAsState()
+    val query = uiState.query
+    val selectedCategories = uiState.selectedCategories
+    val showOnlyFavorites = uiState.showOnlyFavorites
 
     val results = remember(bars, query, selectedCategories, showOnlyFavorites, favoriteBarIds) {
-        val q = query.trim().lowercase()
-        bars.filter { bar ->
-            val matchesFavorites = !showOnlyFavorites || bar.id in favoriteBarIds
-            val matchesCategory =
-                selectedCategories.isEmpty() || bar.categories.any { it in selectedCategories }
-
-            val matchesQuery =
-                q.isEmpty() ||
-                bar.name.lowercase().contains(q) ||
-                bar.address.lowercase().contains(q) ||
-                bar.popularDrinks.any { it.lowercase().contains(q) } ||
-                bar.categories.any { it.label.lowercase().contains(q) }
-
-            matchesFavorites && matchesCategory && matchesQuery
-        }
+        viewModel.filterBars(bars, favoriteBarIds)
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -93,7 +75,7 @@ fun BrowseScreen(
 
         OutlinedTextField(
             value = query,
-            onValueChange = { query = it },
+            onValueChange = { viewModel.setQuery(it) },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -101,7 +83,7 @@ fun BrowseScreen(
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
+                    IconButton(onClick = { viewModel.setQuery("") }) {
                         Icon(Icons.Filled.Clear, contentDescription = "Clear search")
                     }
                 }
@@ -117,17 +99,14 @@ fun BrowseScreen(
             item {
                 FilterChip(
                     selected = selectedCategories.isEmpty() && !showOnlyFavorites,
-                    onClick = { 
-                        selectedCategories = emptySet()
-                        showOnlyFavorites = false
-                    },
+                    onClick = { viewModel.clearFilters() },
                     label = { Text("All") },
                 )
             }
             item {
                 FilterChip(
                     selected = showOnlyFavorites,
-                    onClick = { showOnlyFavorites = !showOnlyFavorites },
+                    onClick = { viewModel.toggleShowOnlyFavorites() },
                     label = { Text("Favorites") },
                     leadingIcon = { Icon(Icons.Filled.Favorite, contentDescription = null, modifier = Modifier.size(16.dp)) }
                 )
@@ -135,15 +114,7 @@ fun BrowseScreen(
             items(BarCategory.entries) { category ->
                 FilterChip(
                     selected = category in selectedCategories && !showOnlyFavorites,
-                    onClick = {
-                        showOnlyFavorites = false
-                        selectedCategories =
-                            if (category in selectedCategories) {
-                                selectedCategories - category
-                            } else {
-                                selectedCategories + category
-                            }
-                    },
+                    onClick = { viewModel.toggleCategory(category) },
                     label = { Text(category.label) },
                 )
             }

@@ -51,7 +51,7 @@ fun dealsForBar(bar: Bar, liveDeals: List<LiveDeal>, today: DayOfWeek = LocalDat
 fun LiveDeal.toAppDeal(appBarId: String): Deal = Deal(
     id = id,
     barId = appBarId,
-    title = title,
+    title = titleWithPrice(title, price),
     description = description,
     dayOfWeek = formatDays(days),
     timeWindow = formatTimeWindow(startTime, endTime),
@@ -173,6 +173,22 @@ fun socialsSearchUrl(bar: Bar): String {
     val city = Regex("""([^,]+),\s*[A-Z]{2}\b""").find(bar.address)?.groupValues?.get(1)?.trim().orEmpty()
     val query = listOf(bar.name, city, "instagram").filter { it.isNotBlank() }.joinToString(" ")
     return "https://www.google.com/search?q=" + java.net.URLEncoder.encode(query, "UTF-8")
+}
+
+/**
+ * Puts the price in front of the title when the title doesn't already show one:
+ * ("Fireball Shots", 3.0) -> "$3 Fireball Shots", ("Double Rail Mixers", 2.5) -> "$2.50 Double Rail Mixers",
+ * ("Wings", 0.5) -> "50¢ Wings". "$1 Any Tap" and deals without a price stay as they are.
+ */
+fun titleWithPrice(title: String, price: Double?): String {
+    if (price == null || price <= 0 || title.contains('$') || title.contains('¢')) return title
+    val cents = Math.round(price * 100)
+    val label = when {
+        cents < 100 -> "$cents¢"
+        cents % 100 == 0L -> "$" + (cents / 100)
+        else -> "$" + (cents / 100) + "." + (cents % 100).toString().padStart(2, '0')
+    }
+    return "$label $title"
 }
 
 /** "Wando's" -> "wandos", "KOLLEGE KLUB" -> "kollegeklub" */

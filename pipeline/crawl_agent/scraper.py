@@ -142,6 +142,36 @@ NOT_A_PROFILE = ("sharer", "share", "intent", "p", "reel", "reels", "video", "ev
                  "watch", "hashtag", "explore", "plugins", "dialog", "tr", "status", "home.php", "groups")
 
 
+# Hosts in a page's code that are never a bar's own website (fonts, scripts, analytics, ...)
+NOT_A_BAR_SITE = ("googleapis", "gstatic", "google.", "w3.org", "schema.org", "cloudflare", "jsdelivr", "jquery",
+                  "gravatar", "wordpress.", "wp.com", "typekit", "fontawesome", "cdn", "static", "doubleclick",
+                  "googletagmanager", "analytics", "youtube", "vimeo", "apple.com", "microsoft", "adobe",
+                  "squarespace.com", "wix.com", "wixstatic", "godaddy", "shopify", "stripe", "paypal")
+_URL_IN_HTML = re.compile(r"https?://[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+
+
+def other_site_links(html: str, base_url: str, limit: int = config.MAX_LINKED_SITES) -> list[str]:
+    """
+    Homepages of other websites this page points to, e.g. a landing page's "Enter website" buttons.
+    Looks at links first, then any web address in the page's code (some buttons only have it there).
+    """
+    site = urlparse(base_url).netloc.lower().removeprefix("www.")
+    found: list[str] = []
+    candidates = [urljoin(base_url, a["href"]) for a in BeautifulSoup(html, "html.parser").find_all("a", href=True)]
+    candidates += _URL_IN_HTML.findall(html)
+    for url in candidates:
+        parsed = urlparse(url)
+        host = parsed.netloc.lower().removeprefix("www.")
+        if parsed.scheme not in ("http", "https") or not host or host == site or is_unreadable(url):
+            continue
+        if any(word in host for word in NOT_A_BAR_SITE):
+            continue
+        home = f"{parsed.scheme}://{parsed.netloc}/"
+        if home not in found:
+            found.append(home)
+    return found[:limit]
+
+
 def find_social_links(html: str, base_url: str) -> dict[str, str]:
     """The bar's Instagram / Facebook / TikTok / X pages linked on its website, e.g. {"instagram": url}."""
     found: dict[str, str] = {}

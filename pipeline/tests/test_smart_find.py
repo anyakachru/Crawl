@@ -108,17 +108,48 @@ def test_facebook_website_goes_straight_to_search():
     assert r["status"] == "ok" and r["pages_checked"] == ["https://vb.example/specials"]
 
 
+def test_search_digs_through_the_links_of_each_website_it_finds():
+    sites = {"https://redrock.example/": "<p>Welcome</p>",
+             "https://redrock-madison.example/": '<p>Red Rock Saloon</p><a href="/specials">Specials</a>'
+                                                 '<a href="/the-bar">The Bar</a>',
+             "https://redrock-madison.example/specials": "<p>Red Rock Saloon food: $5 burgers Monday</p>",
+             "https://redrock-madison.example/the-bar": f"<p>Red Rock Saloon drinks. {DEAL}</p>"}
+    llm = SmartLLM(search=["https://redrock-madison.example/"], picks=["https://redrock-madison.example/the-bar"])
+    r = run(RED_ROCK, sites, llm)["bars"][0]
+    assert r["found_by"] == "gemini_web_search" and len(r["deals"]) == 1
+    assert "https://redrock-madison.example/specials" in r["pages_checked"]   # clicked its deal link
+    assert "https://redrock-madison.example/the-bar" in r["pages_checked"]    # Gemini picked this one
+
+
+def test_guide_site_pages_about_other_bars_are_skipped():
+    sites = {"https://redrock.example/": "<p>Welcome</p>",
+             "https://guide.example/": '<p>Red Rock Saloon is great</p><a href="/specials-kk">KK specials</a>',
+             "https://guide.example/specials-kk": f"<p>Kollege Klub: {DEAL}</p>"}
+    r = run(RED_ROCK, sites, SmartLLM(search=["https://guide.example/"]))["bars"][0]
+    assert r["deals"] == [] and "https://guide.example/specials-kk" not in r["pages_checked"]
+
+
+def test_same_homepage_is_read_once():
+    sites = {"http://www.redrock.example/": "<p>Welcome</p>", "https://redrock.example/": "<p>Welcome</p>"}
+    bar = BarSite("rr", "Red Rock Saloon", "", "http://www.redrock.example/")
+    r = run(bar, sites, SmartLLM(search=["https://redrock.example/"]))["bars"][0]
+    assert r["pages_checked"] == ["http://www.redrock.example/"]
+
+
 def test_search_page_that_doesnt_mention_the_bar_is_skipped():
     sites = {"https://redrock.example/": "<p>Welcome</p>", "https://other.example/": f"<p>Kollege Klub: {DEAL}</p>"}
     r = run(RED_ROCK, sites, SmartLLM(search=["https://other.example/"]))["bars"][0]
     assert r["deals"] == [] and any("doesn't mention" in d for d in r["dropped"])
 
 
-def test_no_extra_gemini_steps_when_the_website_already_has_deals():
-    sites = {"https://redrock.example/": f'<a href="/specials">Specials</a>', "https://redrock.example/specials": f"<p>{DEAL}</p>"}
-    llm = SmartLLM(picks=["x"], search=["y"])
+def test_gemini_looks_deeper_but_no_google_search_when_the_website_already_has_deals():
+    sites = {"https://redrock.example/": f'<a href="/specials">Specials</a><a href="/the-bar">The Bar</a>',
+             "https://redrock.example/specials": f"<p>{DEAL}</p>",
+             "https://redrock.example/the-bar": "<p>Thursday: $2 rails</p>"}
+    llm = SmartLLM(picks=["https://redrock.example/the-bar"], search=["y"])
     r = run(RED_ROCK, sites, llm)["bars"][0]
-    assert r["found_by"] == "website" and llm.calls["pick"] == 0 and llm.calls["search"] == 0
+    assert r["found_by"] == "website" and llm.calls["pick"] == 1 and llm.calls["search"] == 0
+    assert "https://redrock.example/the-bar" in r["pages_checked"]
 
 
 def test_search_runs_once_a_week_per_bar():

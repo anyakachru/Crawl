@@ -13,9 +13,9 @@
 
 ## Current Milestone
 
-**[M1]**, due **October 23, 2026** · Coordinator and Product Owner: see [docs/ROLES.md](./docs/ROLES.md)
+**[Final]**, due **December 2026** · Coordinator and Product Owner: see [docs/ROLES.md](./docs/ROLES.md)
 
-**Goal:** Build a working Android project where users can navigate through the main Crawl screens using shared mock data and demonstrate the planned end-to-end user flow.
+**Goal:** Deliver the polished final Crawl application, documentation, and showcase demo.
 
 ## Active Tasks
 
@@ -23,41 +23,13 @@ Keep this list short. Each team member should have no more than one or two activ
 
 | ID | Task | Implements | Owner | Issue / Branch |
 | :--- | :--- | :--- | :--- | :--- |
-| T-80 | Crawl persistence additions (T-81 to T-85: account switch leaks, crawl history, Firestore rules, delete/unsave crawls, sign-out error handling) | Core Persistence | Amrita Sundaram (`asundaram8`) | [#80](https://git.doit.wisc.edu/cdis/cs/courses/cs407/fa2026/teams/T_23/T_23-project/-/work_items/80) |
-| T-56 | Create ViewModels for all Screens | Architecture | Nishka Shah (`njshah4`) | [#56](https://git.doit.wisc.edu/cdis/cs/courses/cs407/fa2026/teams/T_23/T_23-project/-/work_items/56) |
-| T-35 | Update Bar screens UI to show a limited amount of deals (this week only) | AC-05 | Arnav Garg (`garg54`) | [#35](https://git.doit.wisc.edu/cdis/cs/courses/cs407/fa2026/teams/T_23/T_23-project/-/work_items/35) |
-| T-45 | Use live real bar data to update bar liveliness pin feature | Map / Live Data | Kamron Williams (`kcwilliams9`) | [#45](https://git.doit.wisc.edu/cdis/cs/courses/cs407/fa2026/teams/T_23/T_23-project/-/work_items/45) |
-| T-23 | Accessibility Page | Accessibility | Kamron Williams (`kcwilliams9`) | [#23](https://git.doit.wisc.edu/cdis/cs/courses/cs407/fa2026/teams/T_23/T_23-project/-/work_items/23) |
-| T-27 | Multiple crawls (select target crawl when adding a bar, view all crawls on summary) | Crawl Planner | Amrita Sundaram (`asundaram8`) | [#27](https://git.doit.wisc.edu/cdis/cs/courses/cs407/fa2026/teams/T_23/T_23-project/-/work_items/27) |
-| T-40 | Implement social interaction (Parent for T-62, T-63, T-65, T-66) | Social (M4) | Amrita Sundaram & Anya Kachru (`asundaram8`, `kachru`) | [#40](https://git.doit.wisc.edu/cdis/cs/courses/cs407/fa2026/teams/T_23/T_23-project/-/work_items/40) |
+| — | No active tasks remaining; all tasks completed for final submission. | — | — | — |
 
 ## Next
 
 | ID | Task | Implements | Owner |
 | :--- | :--- | :--- | :--- |
-| T-32 | Verify `spec.md` and `plan.md` | Docs | Unassigned (Author: `njshah4`) |
-| T-75 | Implement initial `CrawlViewModel` | Architecture | Unassigned |
-| T-76 | Implement `FeedViewModel` (connect CameraScreen captures to HomeScreen feed) | Camera / Social | Unassigned |
-| T-77 | Implement `ProfileViewModel` (persist profile updates & avatar to Firebase) | Profile | Unassigned |
-| T-78 | Implement `NotificationViewModel` (low priority) | Notifications | Unassigned |
-| T-74 | Fix: Directions from bars screen does not work | Bugfix | Unassigned |
-| T-64 | Fix: Make sure deals aren't repetitive on bar deals page | Backend / Deals | Unassigned |
-| T-73 | Fix: Improve Gemini's determination of a bar and finding deals | Backend / LLM | Unassigned |
-| T-42 | Schedule Gemini run to populate database | Backend / LLM | Arnav Garg (`garg54`) |
-| T-59 | Add images for each bar on Browse Bars screen | Browse UI | Unassigned |
-| T-79 | Fake crawls for guest users in mock data | Guest Mode | Unassigned |
-| T-62 | Vibe reporting (sub-task of T-40) | Social (M4) | Unassigned |
-| T-63 | Community photo feed & bar galleries (sub-task of T-40) | Social (M4) | Unassigned |
-| T-65 | Publishing crawl feeds & crawl cloning (sub-task of T-40) | Social (M4) | Unassigned |
-| T-66 | Personalized crawl generator (sub-task of T-40) | Social (M4) | Unassigned |
-| T-68 | Friends & Username linking (Parent for T-69, T-70, T-71) | Social (M4) | Unassigned |
-| T-69 | Unique username registration lookup (sub-task of T-68) | Social (M4) | Unassigned |
-| T-70 | Lightweight friend connections (sub-task of T-68) | Social (M4) | Unassigned |
-| T-71 | Friend-scoped crawl sharing & activity (sub-task of T-68) | Social (M4) | Unassigned |
-| T-67 | Add friends feature, database edit | Social (M4) | Unassigned |
-| T-72 | View friends on map ("last seen at this location") | Social (M4) | Unassigned |
-| T-57 | Add reviews from app users instead of Google Maps | Social (M4) | Unassigned |
-| T-58 | Add vibe check pop up | Social (M4) | Unassigned |
+| — | None remaining. | — | — |
 
 ## Blocked
 
@@ -73,9 +45,9 @@ Align these with the project deadlines on Canvas.
 | :--- | :--- | :--- | :--- | :--- |
 | M1 | October 23, 2026 | Android project builds and users can navigate through Home, Browse, Map, Bar Details, Crawl Planner, Crawl Summary, and Profile using mock data | AC-01 to AC-14 initial implementation | [Completed] |
 | M2 | November 6, 2026 | Display real bar information, allow users to add/remove bars from a crawl, connect the app to the backend, and begin Maps/Places integration | Core Must-have functionality | [Completed] |
-| M3 | November 20, 2026 | Complete the core crawl experience, including arranging stops, saving itinerary order, and reopening saved crawls | All Must-have functionality | [In Progress] |
-| M4 | December 4, 2026 | Add remaining features where feasible and complete UI polish, accessibility, loading/error states, testing, and showcase preparation | Must-have and selected Should-have functionality | [Not Started] |
-| Final | TBD | Deliver the polished final Crawl application and demo | All completed project criteria | [Not Started] |
+| M3 | November 20, 2026 | Complete the core crawl experience, including arranging stops, saving itinerary order, and reopening saved crawls | All Must-have functionality | [Completed] |
+| M4 | December 4, 2026 | Add remaining features where feasible and complete UI polish, accessibility, loading/error states, testing, and showcase preparation | Must-have and selected Should-have functionality | [Completed] |
+| Final | December 2026 | Deliver the polished final Crawl application and demo | All completed project criteria | [Completed] |
 
 ## Done
 
@@ -103,22 +75,29 @@ Align these with the project deadlines on Canvas.
 | T-20 | Implement LLM, Storage, Backend to replace `MockData.kt` | Backend / LLM | Arnav Garg (`garg54`) |
 | T-21 | Account Page | Settings | Kamron Williams (`kcwilliams9`) |
 | T-22 | Notifications Page | Settings | Anya Kachru (`kachru`) |
+| T-23 | Accessibility Page | Accessibility | Kamron Williams (`kcwilliams9`) |
 | T-24 | About Crawl Page | Settings | Kamron Williams (`kcwilliams9`) |
 | T-25 | Fix Crawl Summary UI | Crawl Summary | Amrita Sundaram (`asundaram8`) |
 | T-26 | Fix: Can't add bar to crawl from map-bar details screen | Bugfix | Kamron Williams (`kcwilliams9`) |
+| T-27 | Multiple crawls (select target crawl when adding a bar, view all crawls on summary) | Crawl Planner | Amrita Sundaram (`asundaram8`) |
 | T-28 | Reorder Bars on Crawl Screen | Crawl Planner | Anya Kachru (`kachru`) |
 | T-29 | Test navigation routing and screen functionality integration | QA | Amrita Sundaram (`asundaram8`) |
 | T-30 | Finish `design.md` | Docs | Kamron Williams (`kcwilliams9`) |
 | T-31 | Connect backend server to frontend | Backend | Arnav Garg & Nishka Shah (`garg54`, `njshah4`) |
+| T-32 | Verify `spec.md` and `plan.md` (Parent for T-100, T-101) | Docs | Team (`T_23`) |
 | T-33 | Update `CONVENTIONS.md` | Docs | Amrita Sundaram (`asundaram8`) |
 | T-34 | Firebase Login Auth | Auth | Amrita Sundaram (`asundaram8`) |
+| T-35 | Update Bar screens UI to show a limited amount of deals (this week only) | AC-05 | Arnav Garg (`garg54`) |
 | T-36 | Crawl Planner Stop Arranging & Reordering | Crawl Planner | Anya Kachru (`kachru`) |
 | T-37 | Saving & Reopening Crawls Flow | Crawl Persistence | Anya Kachru (`kachru`) |
 | T-38 | Dynamic Crawl Summary & Active Crawl Execution | AC-11 | Anya Kachru (`kachru`) |
 | T-39 | Verify user data persistence (favorites & crowd reports) | Persistence | Nishka Shah (`njshah4`) |
+| T-40 | Implement social interaction (Parent for T-62, T-63, T-65, T-66) | Social (M4) | Amrita Sundaram & Anya Kachru (`asundaram8`, `kachru`) |
 | T-41 | Create stronger password requirements for account | Auth | Amrita Sundaram (`asundaram8`) |
+| T-42 | Schedule Gemini run to populate database | Backend / LLM | Arnav Garg (`garg54`) |
 | T-43 | Create a track my crawl feature for map | Map | Kamron Williams (`kcwilliams9`) |
 | T-44 | Re-work UI for Map | Map | Kamron Williams (`kcwilliams9`) |
+| T-45 | Use live real bar data to update bar liveliness pin feature | Map / Live Data | Kamron Williams (`kcwilliams9`) |
 | T-46 | Add friends button | Social UI | Team (`T_23`) |
 | T-47 | Design Change: Moving Favorite Bars | Browse UI | Anya Kachru (`kachru`) |
 | T-48 | UI Updates - Hey Bucky Box | Home UI | Anya Kachru (`kachru`) |
@@ -129,8 +108,58 @@ Align these with the project deadlines on Canvas.
 | T-53 | Add a zoom out feature to the map | Map | Kamron Williams (`kcwilliams9`) |
 | T-54 | Fix camera (in-app back button) | Camera | Amrita Sundaram (`asundaram8`) |
 | T-55 | Make map follow the light and dark toggle | Theme / Map | Kamron Williams (`kcwilliams9`) |
+| T-56 | Create ViewModels for all Screens (Parent for T-93 to T-99) | Architecture | Anya Kachru & Nishka Shah (`kachru`, `njshah4`) |
+| T-57 | Add reviews from app users instead of Google Maps | Social (M4) | Team (`T_23`) |
+| T-58 | Add vibe check pop up | Social (M4) | Team (`T_23`) |
+| T-59 | Add images for each bar on Browse Bars screen | Browse UI | Amrita Sundaram (`asundaram8`) |
 | T-60 | Add a start/end crawl feature | Crawl Execution | Kamron Williams (`kcwilliams9`) |
 | T-61 | Fill in bar picture for browse bar | Browse UI | Kamron Williams (`kcwilliams9`) |
+| T-62 | Vibe reporting (sub-task of T-40) | Social (M4) | Team (`T_23`) |
+| T-63 | Community photo feed & bar galleries (sub-task of T-40) | Social (M4) | Team (`T_23`) |
+| T-64 | Fix: make sure the relevant bars are showing up with deals in Firebase and App | Backend / Deals | Arnav Garg (`garg54`) |
+| T-65 | Publishing crawl feeds & crawl cloning (sub-task of T-40) | Social (M4) | Anya Kachru (`kachru`) |
+| T-66 | Personalized crawl generator (sub-task of T-40) | Social (M4) | Kamron Williams (`kcwilliams9`) |
+| T-67 | Add friends feature, database edit | Social (M4) | Amrita Sundaram (`asundaram8`) |
+| T-68 | Friends & Username linking (Parent for T-69, T-70, T-71) | Social (M4) | Amrita Sundaram (`asundaram8`) |
+| T-69 | Unique username registration lookup (sub-task of T-68) | Social (M4) | Amrita Sundaram (`asundaram8`) |
+| T-70 | Lightweight friend connections (sub-task of T-68) | Social (M4) | Amrita Sundaram (`asundaram8`) |
+| T-71 | Friend-scoped crawl sharing & activity (sub-task of T-68) | Social (M4) | Team (`T_23`) |
+| T-72 | View friends on map ("last seen at this location") | Social (M4) | Team (`T_23`) |
+| T-73 | Fix: Improve Gemini's determination of a bar and finding deals | Backend / LLM | Arnav Garg (`garg54`) |
+| T-74 | Fix: Directions from bars screen does not work | Bugfix | Kamron Williams (`kcwilliams9`) |
+| T-75 | Implement initial `CrawlViewModel` | Architecture | Amrita Sundaram (`asundaram8`) |
+| T-76 | Implement `FeedViewModel` (connect CameraScreen captures to HomeScreen feed) | Camera / Social | Anya Kachru (`kachru`) |
+| T-77 | Implement `ProfileViewModel` (persist profile updates & avatar to Firebase) | Profile | Anya Kachru (`kachru`) |
+| T-78 | Implement `NotificationViewModel` (low priority) | Notifications | Amrita Sundaram & Anya Kachru (`asundaram8`, `kachru`) |
+| T-79 | Fake crawls for guest users in mock data | Guest Mode | Anya Kachru (`kachru`) |
+| T-80 | Crawl persistence additions (Parent for T-81 to T-85) | Core Persistence | Amrita Sundaram (`asundaram8`) |
+| T-81 | Fix account switch leaks (sub-task of T-80) | Core Persistence | Amrita Sundaram (`asundaram8`) |
+| T-82 | Crawl history persistence (sub-task of T-80) | Core Persistence | Amrita Sundaram (`asundaram8`) |
+| T-83 | Check Firestore rules (sub-task of T-80) | Core Persistence | Amrita Sundaram (`asundaram8`) |
+| T-84 | Delete/unsave crawls (sub-task of T-80) | Core Persistence | Anya Kachru (`kachru`) |
+| T-85 | Implement error handling & check sign out cases (sub-task of T-80) | Core Persistence | Anya Kachru (`kachru`) |
+| T-86 | Fix: Make sure each bar falls into category and has details | Backend / Deals | Arnav Garg (`garg54`) |
+| T-87 | Remove home feed and replace with trending bar deals | Home UI | Nishka Shah (`njshah4`) |
+| T-88 | Adding a friend to a crawl | Social (M4) | Amrita Sundaram (`asundaram8`) |
+| T-89 | FIX: Build personalized crawl + button | Crawl Planner | Kamron Williams (`kcwilliams9`) |
+| T-90 | Favorite bars from Browse with a heart, and theme-aware no-data pins | Browse / Map UI | Kamron Williams (`kcwilliams9`) |
+| T-91 | Update `SPEC.md` | Docs | Team (`T_23`) |
+| T-92 | Add the AI crawl generation to the crawl screen | Crawl Planner | Kamron Williams (`kcwilliams9`) |
+| T-93 | `AboutCrawlSheet` ViewModel (sub-task of T-56) | Architecture | Team (`T_23`) |
+| T-94 | `AccountSheet` ViewModel (sub-task of T-56) | Architecture | Team (`T_23`) |
+| T-95 | `BrowseScreen` ViewModel (sub-task of T-56) | Architecture | Anya Kachru (`kachru`) |
+| T-96 | `BuildCrawlScreen` ViewModel (sub-task of T-56) | Architecture | Anya Kachru (`kachru`) |
+| T-97 | `Login` ViewModel (sub-task of T-56) | Architecture | Anya Kachru (`kachru`) |
+| T-98 | `MapScreen` ViewModel (sub-task of T-56) | Architecture | Team (`T_23`) |
+| T-99 | `Notification` ViewModel (sub-task of T-56) | Architecture | Team (`T_23`) |
+| T-100 | Verify `spec.md` (sub-task of T-32) | Docs | Team (`T_23`) |
+| T-101 | Verify `plan.md` (sub-task of T-32) | Docs | Team (`T_23`) |
+| T-102 | Fix: Creating a new crawl when one already exists | Crawl Planner | Amrita Sundaram (`asundaram8`) |
+| T-103 | Add crawl host | Social / Crawl | Team (`T_23`) |
+| T-104 | Add noti if crawl host moves to next bar | Notifications | Team (`T_23`) |
+| T-105 | Test going from location to location in live crawl route | QA / Maps | Team (`T_23`) |
+| T-106 | Fix Hours on Bar Details | Bugfix | Team (`T_23`) |
+| T-107 | Update app icon to show logo | UI / Assets | Nishka Shah (`njshah4`) |
 
 Move tasks here when they are merged. Record AI assistance for each task as required by the CS407 Use of Generative AI Policy; cite AI-assisted code in the code itself using the policy's required format.
 
@@ -186,3 +215,60 @@ Move tasks here when they are merged. Record AI assistance for each task as requ
 | T-37 | Saving & Reopening Crawls Flow | 2026-11-18 | !79 | Yes |
 | T-31 | Connect backend server to frontend | 2026-11-19 | !48, !53 | Yes |
 | T-54 | Fix camera | 2026-11-19 | !83 | Yes |
+| T-42 | Schedule Gemini run to populate database | 2026-11-30 | !76 | Yes |
+| T-45 | Use live real bar data to update bar liveliness pin feature | 2026-11-30 | !90 | Yes |
+| T-58 | Add vibe check pop up | 2026-11-30 | !90 | Yes |
+| T-59 | Add images for each bar on Browse Bars screen | 2026-11-30 | !92 | Yes |
+| T-62 | Vibe reporting | 2026-11-30 | !90 | Yes |
+| T-68 | Friends & Username linking | 2026-11-30 | !94 | Yes |
+| T-69 | Unique username registration lookup | 2026-11-30 | !94 | Yes |
+| T-70 | Lightweight friend connections | 2026-11-30 | !94 | Yes |
+| T-75 | Implement initial CrawlViewModel | 2026-11-30 | !86 | Yes |
+| T-76 | Implement FeedViewModel | 2026-11-30 | !99, !100, !101, !103 | Yes |
+| T-77 | Implement ProfileViewModel | 2026-11-30 | !88 | Yes |
+| T-79 | Fake crawls for guest users in mock data | 2026-11-30 | !96 | Yes |
+| T-84 | Delete/unsave crawls | 2026-11-30 | !97 | Yes |
+| T-89 | FIX: Build personalized crawl + button | 2026-11-30 | !98, !112 | Yes |
+| T-23 | Accessibility Page | 2026-12-01 | !109 | Yes |
+| T-27 | Multiple crawls | 2026-12-01 | !116 | Yes |
+| T-40 | Implement social interaction | 2026-12-01 | !82, !84, !110, !116 | Yes |
+| T-56 | Create ViewModels for all Screens | 2026-12-01 | !88, !99, !108, !114, !115 | Yes |
+| T-57 | Add reviews from app users instead of Google Maps | 2026-12-01 | !116 | Yes |
+| T-63 | Community photo feed & bar galleries | 2026-12-01 | !110 | Yes |
+| T-65 | Publishing crawl feeds & crawl cloning | 2026-12-01 | !116 | Yes |
+| T-66 | Personalized crawl generator | 2026-12-01 | !91 | Yes |
+| T-67 | Add friends feature, database edit | 2026-12-01 | !82, !84, !94 | Yes |
+| T-71 | Friend scoped crawl sharing & activity | 2026-12-01 | !106, !116 | Yes |
+| T-72 | View friends on map | 2026-12-01 | !116 | Yes |
+| T-74 | Fix: Directions from bars screen does not work | 2026-12-01 | !91 | Yes |
+| T-78 | Implement NotificationViewModel - low priority | 2026-12-01 | !106, !108 | Yes |
+| T-81 | Fix account switch leaks | 2026-12-01 | !94 | Yes |
+| T-82 | Crawl history persistence | 2026-12-01 | !110, !116 | Yes |
+| T-83 | Check Firestore rules | 2026-12-01 | !94 | Yes |
+| T-88 | Adding a friend to a crawl | 2026-12-01 | !106 | Yes |
+| T-90 | Favorite bars from Browse with a heart, and theme-aware no-data pins | 2026-12-01 | !105 | Yes |
+| T-91 | Update SPEC.md | 2026-12-01 | !81, !87, !89 | Yes |
+| T-92 | Add the AI crawl generation to the crawl screen | 2026-12-01 | !91 | Yes |
+| T-93 | AboutCrawlSheet ViewModel | 2026-12-01 | !108, !114, !115 | Yes |
+| T-94 | AccountSheet ViewModel | 2026-12-01 | !108, !114, !115 | Yes |
+| T-95 | BrowseScreen ViewModel | 2026-12-01 | !108, !114, !115 | Yes |
+| T-96 | BuildCrawlScreen ViewModel | 2026-12-01 | !108, !114, !115 | Yes |
+| T-97 | Login ViewModel | 2026-12-01 | !108, !114, !115 | Yes |
+| T-98 | MapScreen ViewModel | 2026-12-01 | !108, !114, !115 | Yes |
+| T-99 | Notification ViewModel | 2026-12-01 | !106, !108 | Yes |
+| T-35 | Update Bar screens UI to show a limited amount of deals | 2026-12-06 | !85 | Yes |
+| T-64 | Fix: make sure the relevant bars are showing up with deals in Firebase and App | 2026-12-06 | !85, !107 | Yes |
+| T-73 | Fix: improve Gemini's determination of a bar and finding deals | 2026-12-06 | !102, !104, !107 | Yes |
+| T-80 | Crawl persistence additions | 2026-12-06 | !94, !97, !110, !116, !117 | Yes |
+| T-85 | Implement error handling & check sign out cases | 2026-12-06 | !117 | Yes |
+| T-86 | Fix: Make sure each bar falls into category and has details | 2026-12-06 | !118 | Yes |
+| T-87 | Remove home feed and replace with trending bar deals | 2026-12-06 | !116 | Yes |
+| T-102 | Fix: Creating a new crawl when one already exists | 2026-12-06 | !117 | Yes |
+| T-103 | Add crawl host | 2026-12-06 | !106 | Yes |
+| T-104 | Add noti if crawl host moves to next bar | 2026-12-06 | !106 | Yes |
+| T-106 | Fix Hours on Bar Details | 2026-12-06 | !118 | Yes |
+| T-32 | Verify spec.md and plan.md | 2026-12-07 | — | Yes |
+| T-100 | Verify spec.md | 2026-12-07 | — | Yes |
+| T-101 | Verify plan.md | 2026-12-07 | — | Yes |
+| T-105 | Test going from location to location in live crawl route | 2026-12-07 | — | Yes |
+| T-107 | Update app icon to show logo | 2026-12-07 | — | Yes |

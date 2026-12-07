@@ -67,6 +67,11 @@ def plan_publish(output: dict, existing: dict[str, dict[str, set[str]]]) -> dict
             "event_count": len(events),
             "checked_at": updated_at,
         }
+        if bar.get("rating") is not None and bar.get("rating_count"):   # Google's stars, for bars the app missed
+            plan["bar_status"][bar_id]["rating"] = bar["rating"]
+            plan["bar_status"][bar_id]["rating_count"] = bar["rating_count"]
+        if bar.get("hours"):   # Google's opening hours for the week, for bars the app's own search missed
+            plan["bar_status"][bar_id]["hours"] = bar["hours"]
         if bar.get("categories"):
             plan["bar_status"][bar_id]["categories"] = bar["categories"]
         if bar.get("description"):

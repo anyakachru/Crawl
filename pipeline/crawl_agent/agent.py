@@ -226,6 +226,9 @@ def process_bar(
         "website": bar.website,
         "latitude": bar.latitude,
         "longitude": bar.longitude,
+        "hours": bar.hours,
+        "rating": bar.rating,
+        "rating_count": bar.rating_count,
         "status": "",
         "found_by": None,        # "website", "gemini_link_pick" or "gemini_web_search"
         "pages_checked": [],
@@ -440,7 +443,8 @@ def run_agent(
             r.update(bar_profile(bar, r.pop("_home_text", ""), extractor, storage, stats))
         except Exception as e:  # one bad site or API hiccup shouldn't stop the whole run
             r = {"place_id": bar.place_id, "name": bar.name, "address": bar.address, "website": bar.website,
-                 "latitude": bar.latitude, "longitude": bar.longitude,
+                 "latitude": bar.latitude, "longitude": bar.longitude, "hours": bar.hours,
+                 "rating": bar.rating, "rating_count": bar.rating_count,
                  "status": f"error: {e}", "pages_checked": [], "media_checked": [], "sources_used": [], "found_by": None, "deals": [], "events": [],
                  "socials": {}, "dropped": []}
             r.update(bar_profile(bar, "", None, storage, stats))

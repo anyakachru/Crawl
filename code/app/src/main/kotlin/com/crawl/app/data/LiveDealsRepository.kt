@@ -63,6 +63,9 @@ private fun DocumentSnapshot.toStoredBar(): StoredBar? {
         checkedAt = getString("checked_at").orEmpty(),
         description = getString("description").orEmpty(),
         categories = barCategoriesFrom(categoryKeys),
+        weeklyHours = (get("hours") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+        rating = getDouble("rating") ?: 0.0,
+        reviewCount = getLong("rating_count")?.toInt() ?: 0,
     )
 }
 

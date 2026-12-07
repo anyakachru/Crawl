@@ -72,9 +72,14 @@ class PlacesBarSource(
         client = Places.createClient(appContext)
     }
 
+    /** Where the last bar search was centered (so the app can tell when the user has moved far away). */
+    var loadedAround: LatLng? = null
+        private set
+
     /** Every bar within SEARCH_RADIUS_MILES of the user, closest first. */
-    override suspend fun loadBars(): List<Bar> {
-        val center = userLocation() ?: DEFAULT_CENTER
+    override suspend fun loadBars(near: LatLng?): List<Bar> {
+        val center = near ?: userLocation() ?: DEFAULT_CENTER
+        loadedAround = center
 
         val places = searchWholeArea(
             centerLat = center.latitude,
@@ -179,6 +184,10 @@ class PlacesBarSource(
     private fun Place.toBar(): Bar? {
         val location = location ?: return null
         val placeName = displayName ?: return null
+        // Same rule as the deals pipeline: skip places that are mainly something else
+        // (restaurants, hotels, golf courses...). Google leaves primaryType empty for some places; keep those.
+        val mainType = primaryType
+        if (mainType != null && mainType !in BAR_PRIMARY_TYPES) return null
         val mock = findMatchingMockBar(placeName)
 
         return Bar(
@@ -189,7 +198,10 @@ class PlacesBarSource(
             longitude = location.longitude,
             hours = todaysHours(this) ?: mock?.hours ?: "Hours unavailable",
             // Our own tags if we have them, otherwise what Google's place types tell us.
-            categories = mock?.categories ?: categoriesFromPlaceTypes(placeTypes.orEmpty()),
+            // Google's types and its own facts about the place (shows sports, has live music, has outdoor
+            // seating). Where the deals pipeline has run, its categories replace these (withStoredDetails).
+            categories = (categoriesFromPlaceTypes(placeTypes.orEmpty()) + categoriesFromGoogleFacts(this))
+                .distinct().ifEmpty { mock?.categories.orEmpty() },
             rating = rating ?: mock?.rating ?: 0.0,
             reviewCount = userRatingCount ?: mock?.reviewCount ?: 0,
             priceLevel = priceLevel ?: mock?.priceLevel ?: 1,
@@ -225,6 +237,16 @@ class PlacesBarSource(
             isFeatured = mock?.isFeatured ?: false,
             presenceRadiusMeters = mock?.presenceRadiusMeters ?: DEFAULT_PRESENCE_RADIUS_METERS,
         )
+    }
+
+    /** Sports Bar / Live Music / Patio from what Google knows about the place (yes / no / unknown). */
+    private fun categoriesFromGoogleFacts(place: Place): List<BarCategory> {
+        fun yes(value: Any?) = value == true || value?.toString().equals("TRUE", ignoreCase = true)
+        return buildList {
+            if (yes(place.goodForWatchingSports)) add(BarCategory.SPORTS)
+            if (yes(place.liveMusic)) add(BarCategory.LIVE_MUSIC)
+            if (yes(place.outdoorSeating)) add(BarCategory.PATIO)
+        }
     }
 
     /** Matches "Wando's" with "Wandos", "KOLLEGE KLUB" with "Kollege Klub", etc. */
@@ -292,6 +314,18 @@ class PlacesBarSource(
             // Lets the crawl builder tell sports bars, clubs, etc. apart. Same price
             // tier as the rating/hours fields above, so it doesn't add cost.
             Place.Field.TYPES,
+            // Main type (to skip restaurants, hotels...) and Google's facts used for categories
+            Place.Field.PRIMARY_TYPE,
+            Place.Field.GOOD_FOR_WATCHING_SPORTS,
+            Place.Field.LIVE_MUSIC,
+            Place.Field.OUTDOOR_SEATING,
+        )
+
+        // Google main types that count as a bar (same list as the deals pipeline's BAR_TYPES)
+        private val BAR_PRIMARY_TYPES = setOf(
+            "bar", "bar_and_grill", "beer_garden", "brewery", "brewpub", "cocktail_bar", "gastropub",
+            "hookah_bar", "irish_pub", "lounge_bar", "pub", "sports_bar", "wine_bar", "night_club", "karaoke",
+            "live_music_venue",
         )
     }
 }

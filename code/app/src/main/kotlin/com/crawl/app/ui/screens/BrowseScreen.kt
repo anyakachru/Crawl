@@ -164,7 +164,8 @@ fun BrowseScreen(
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Text(
-                    text = "No bars match that search. Try another search or clear the filter.",
+                    text = if (bars.isEmpty()) "Finding bars near you…"
+                    else "No bars match that search. Try another search or clear the filter.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

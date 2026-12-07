@@ -184,6 +184,20 @@ def test_bar_with_nothing_known_gets_no_made_up_category():
     assert r["categories"] == []          # nothing known: no made-up category
 
 
+def test_google_rating_is_published():
+    bar = {"place_id": "jays", "name": "Jay's", "address": "a", "status": "ok", "deals": [], "events": [],
+           "rating": 3.8, "rating_count": 13}
+    status = plan_publish({"generated_at": "t", "bars": [bar]}, {})["bar_status"]["jays"]
+    assert (status["rating"], status["rating_count"]) == (3.8, 13)
+
+
+def test_weekly_hours_are_published():
+    week = ["Monday: 11:00 AM – 2:00 AM", "Sunday: Closed"]
+    bar = {"place_id": "vs", "name": "Vintage Spirits", "address": "a", "status": "ok", "deals": [], "events": [],
+           "hours": week}
+    assert plan_publish({"generated_at": "t", "bars": [bar]}, {})["bar_status"]["vs"]["hours"] == week
+
+
 def test_profile_is_published():
     bar = {"place_id": "rr", "name": "Red Rock Saloon", "address": "a", "status": "ok", "deals": [], "events": [],
            "description": "Country bar.", "categories": ["dance"]}

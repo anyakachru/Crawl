@@ -19,7 +19,8 @@ from . import config
 
 SEARCH_URL = "https://places.googleapis.com/v1/places:searchText"
 FIELDS = ("places.id,places.displayName,places.formattedAddress,places.websiteUri,places.location,"
-          "places.primaryType,places.types,places.businessStatus")
+          "places.primaryType,places.types,places.businessStatus,places.regularOpeningHours,"
+          "places.rating,places.userRatingCount")
 
 # Google's main type for places that are mainly bars. Places whose main type is something
 # else (restaurant, hotel, bowling alley...) are skipped, even if they have a bar inside.
@@ -47,6 +48,9 @@ class BarSite:
     latitude: float | None = None     # where the bar is (from Google), so the app can show bars its own
     longitude: float | None = None    # search missed
     types: list[str] = field(default_factory=list)   # Google's place types, e.g. ["sports_bar", "bar"]
+    hours: list[str] = field(default_factory=list)   # Google's week, e.g. ["Monday: 11:00 AM – 2:00 AM", ...]
+    rating: float | None = None        # Google's star rating, e.g. 3.8
+    rating_count: int | None = None    # how many Google reviews, e.g. 13
 
 
 def distance_meters(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -149,6 +153,9 @@ def find_bars_near(
                 website=place.get("websiteUri"),
                 latitude=loc["latitude"],
                 types=place.get("types", []),
+                hours=(place.get("regularOpeningHours") or {}).get("weekdayDescriptions", []),
+                rating=place.get("rating"),
+                rating_count=place.get("userRatingCount"),
                 longitude=loc["longitude"],
             ))
         if len(places) >= PAGE_SIZE and tile.depth < MAX_DEPTH:

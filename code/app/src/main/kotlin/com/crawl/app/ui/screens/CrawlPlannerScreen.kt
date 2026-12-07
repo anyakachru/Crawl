@@ -57,6 +57,7 @@ fun CrawlPlannerScreen(
     isCrawlStarted: Boolean = false,
     onStartCrawl: () -> Unit = {},
     onAddPhotoClicked: (crawlId: String) -> Unit = {},
+    onClearCrawl: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val itineraryBars = remember(crawlBarIds, bars) {
@@ -205,17 +206,30 @@ fun CrawlPlannerScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = activeCrawl?.name ?: "Bar Crawl Itinerary",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "${itineraryBars.size} Stops • Est. Total Duration: $durationText",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = activeCrawl?.name ?: "Bar Crawl Itinerary",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "${itineraryBars.size} Stops • Est. Total Duration: $durationText",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        if (activeCrawl != null || itineraryBars.isNotEmpty()) {
+                            TextButton(onClick = onClearCrawl) {
+                                Text("New Crawl", fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }
@@ -328,20 +342,31 @@ fun CrawlPlannerScreen(
                 }
             }
 
-            // Action Buttons
+            // Action Buttons: Save, New Crawl, Summary
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     OutlinedButton(
                         onClick = { showSaveDialog = true },
                         enabled = itineraryBars.isNotEmpty(),
                         modifier = Modifier
                             .weight(1f)
-                            .height(50.dp),
+                            .height(48.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp),
                     ) {
-                        Text(if (activeCrawl != null) "Update Crawl" else "Save Crawl", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (activeCrawl != null) "Update" else "Save", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    OutlinedButton(
+                        onClick = onClearCrawl,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp),
+                    ) {
+                        Text("New Crawl", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
 
                     Button(
@@ -349,9 +374,10 @@ fun CrawlPlannerScreen(
                         enabled = itineraryBars.isNotEmpty(),
                         modifier = Modifier
                             .weight(1f)
-                            .height(50.dp),
+                            .height(48.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp),
                     ) {
-                        Text("Summary", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Summary", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

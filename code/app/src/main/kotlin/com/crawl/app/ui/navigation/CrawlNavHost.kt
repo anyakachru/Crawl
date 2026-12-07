@@ -227,6 +227,10 @@ fun CrawlNavHost(
                 },
                 onAddPhotoClicked = { targetCrawlId ->
                     navController.navigate(Routes.camera(targetCrawlId))
+                },
+                onClearCrawl = {
+                    barsViewModel.clearCrawl()
+                    navController.navigate(Routes.CRAWL_PLANNER)
                 }
             )
         }

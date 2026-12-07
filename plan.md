@@ -267,8 +267,8 @@ Move tasks here when they are merged. Record AI assistance for each task as requ
 | T-103 | Add crawl host | 2026-12-06 | !106 | Yes |
 | T-104 | Add noti if crawl host moves to next bar | 2026-12-06 | !106 | Yes |
 | T-106 | Fix Hours on Bar Details | 2026-12-06 | !118 | Yes |
-| T-32 | Verify spec.md and plan.md | 2026-12-07 | — | Yes |
-| T-100 | Verify spec.md | 2026-12-07 | — | Yes |
-| T-101 | Verify plan.md | 2026-12-07 | — | Yes |
+| T-32 | Verify spec.md and plan.md | 2026-12-07 | !119 !121 | Yes |
+| T-100 | Verify spec.md | 2026-12-07 | !119 | Yes |
+| T-101 | Verify plan.md | 2026-12-07 | !121 | Yes |
 | T-105 | Test going from location to location in live crawl route | 2026-12-07 | — | Yes |
-| T-107 | Update app icon to show logo | 2026-12-07 | — | Yes |
+| T-107 | Update app icon to show logo | 2026-12-07 | !120 | Yes |

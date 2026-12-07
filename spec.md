@@ -11,32 +11,71 @@
 
 ## 1. Project Idea
 
-**Problem:** UW–Madison students have no single place to plan a night out. Which bars are busy, how long the lines are, what specials are running, and what people are ordering is scattered across group chats, social media stories, and word of mouth. Existing apps (Barfly, LineLeap) target bigger cities and have little or no Madison data. Groups waste time deciding where to go and in what order, and often end up in a long line or at a bar that doesn't fit the night they wanted.
+**Problem:** College students have no single place to plan a night out. Which bars are busy, what specials are running tonight, and what each bar is like are scattered across group chats, Instagram stories, bar websites, and word of mouth. Deals are especially hard to find: many bars only post them on their own sites, in PDFs, or on social media, and they change by the day. Existing apps (Barfly, LineLeap) focus on bigger cities and have little or no data for campus towns like Madison. Groups waste time deciding where to go and in what order, and often end up in a long line or at a bar that doesn't fit the night they wanted.
 
-**Solution:** Crawl is a Madison-only Android app for planning a night at the bars. Students can browse and search bars by vibe, see each bar's crowd level, estimated wait, hours, deals, popular drinks, and reviews, and build an ordered bar crawl with estimated time and cost. Users report how crowded a bar is so others know where's busy. The app relies on these mobile capabilities:
+**Solution:** Crawl is an Android app for planning a night at the bars, built first for UW–Madison. It finds real bars around the user's current location using Google Places. Students can browse and filter them by vibe, see each bar's rating, hours, crowd level, and today's deals, and build an ordered bar crawl that the app tracks live on the map. Deals and bar descriptions come from an AI agent built on Google Gemini that reads each bar's website, menus, and PDFs and searches Google. The app relies on these mobile capabilities:
 
-- **Camera** — users photograph drinks and the crowd so others can see the vibe before going.
-- **Location** — a map of nearby bars so students on foot can plan a walkable route.
-- **Live updates** — crowd and wait information refreshes throughout the night.
+- **Location** — shows the bars near wherever the user is, draws walking routes between crawl stops, and checks users in automatically when they're at a bar.
+- **Live updates** — crowd levels, check-ins, and deals refresh from Firestore throughout the night.
+
+**Key Features:**
+
+*Finding bars*
+
+- **Live bar discovery** — real bars within 5 miles of the user's current location from Google Places, closest first, with photos, ratings, review counts, price level, and today's hours. Non-bars like restaurants, hotels, and golf courses are filtered out, and the list reloads on its own when the user moves to a new area.
+- **Search and category filters** — search by name, address, drink, or vibe, and combine category chips (Happy Hour, Rooftop, Dive, Sports Bar, Live Music, Dancing, Patio) or show only favorites. Categories come from Google's data (sports on TV, live music, outdoor seating) and from the AI agent.
+- **Interactive map** — opens on the user's location with a pin for every bar, colored by crowd level. Bar names appear as you zoom in, and Google's other places are hidden so only streets and bars show. Tapping a pin shows a preview card with a photo, rating, crowd level, and an "Add to crawl" button. The map follows the app's light/dark mode.
+
+*Bar details and deals*
+
+- **Bar Details page** — a swipeable photo carousel, address, today's hours, rating, a short AI-written description, crowd level and estimated wait, deals, popular drinks, and reviews. Buttons add the bar to a crawl, open walking directions in Google Maps, report the crowd, or favorite the bar.
+- **AI-powered deals** — a Google Gemini agent reads each Madison bar's website, menus, and PDFs and searches Google for its specials. It checks every deal against its source before publishing it to Firestore. Deals show by day with prices, one per price.
+- **Unavailable deals** — if a bar is closed or has nothing today, the app shows its next day of deals. If a bar has no deals online, it points users to the bar's Instagram and other socials with buttons to open them.
+- **Self-updating pipeline** — the agent can run on a weekly schedule, caches what it already read so unchanged sites aren't re-processed, and also saves each bar's hours, rating, categories, and description. That way, bars Google's search misses (like The Double U) still show complete details.
+
+*Crowds*
+
+- **Crowd reporting** — users who are actually at a bar can report Low / Medium / High. Reports count for an hour, then expire so crowd levels stay current.
+- **Automatic check-ins** — with the user's permission, the app counts app users standing at each bar and turns that headcount into a crowd level. Only the bar's ID leaves the phone, never the user's location, and check-ins expire when someone leaves or closes the app.
+
+*Crawls*
+
+- **Build my crawl** — users pick how many bars, a vibe, where they're starting, optionally where they want to end, and how far they'll walk. Crawl picks well-rated bars that match the vibe and orders them into a short walking route.
+- **Crawl Planner** — add, remove, and reorder stops, with each stop's estimated stay plus the crawl's total time and cost. Users can save crawls and invite friends to them.
+- **Start and track a crawl** — "Start crawl" checks the user's location. If they're at the first bar, the crawl begins; otherwise the map gives walking directions and starts it when they arrive. While a crawl runs, the map hides other bars, numbers the stops, draws the real walking route with Google's Routes API, and shows total walk time, distance, and "Stop X of Y" with Next stop and End crawl buttons.
+- **Crawl Summary and history** — after a crawl, users can mark stops as visited or skipped, see a timeline and cost breakdown, and share the crawl. Finished crawls are saved to Crawl History on Profile, where each one opens a list of the bars visited.
+
+*People and accounts*
+
+- **Accounts** — sign up or sign in with email (with password requirements shown), or continue as a guest. Favorites, saved crawls, and profiles sync through Firebase.
+- **Friends** — search for people by name, @username, or email, and add them as friends.
+- **Notifications** — an inbox for crawl invitations from friends (with an Accept button), plus preferences for crawl reminders, friend activity, happy hours, sound, and vibration.
+- **Profile** — name, username, and avatar, saved crawls, favorite bars, and Crawl History, plus settings for account, dark mode, sharing check-ins, About Crawl, and Accessibility.
+
+*Design and accessibility*
+
+- **Light and dark mode** — every screen and the map switch together from a toggle in Profile.
+- **Accessibility** — crowd levels always have a text label, not just a color. Buttons are at least 48 dp and labeled for TalkBack, and an Accessibility page links straight to the phone's accessibility and font-size settings.
+- **Works without keys** — without a Google Maps API key, the app falls back to built-in sample bars and a simple stand-in map, so it can still be built and demoed.
 
 **In scope:**
 
-- Seven screens: Home, Browse, Map, Bar Details, Crawl Planner, Crawl Summary, Profile, connected by a bottom navigation bar.
-- Bar discovery: featured bars, trending crawls, search, and category filters.
-- Bar information: crowd level, wait time, hours, address, deals, popular drinks, reviews, and photos.
-- Crowd reporting (Low / Medium / High) and favoriting bars.
-- Creating, reordering, and reviewing a bar crawl, including a cost and time summary.
-- Shared data across users so crowd reports, reviews, and photos are visible to everyone.
+- Seven main screens: Home, Browse, Map, Bar Details, Crawl Planner, Crawl Summary, and Profile, connected by a bottom navigation bar.
+- Bar discovery: live bars near the user's location, trending crawls, search, and category filters.
+- Bar information: rating, crowd level, wait time, hours, address, deals, description, popular drinks, reviews, and photos.
+- AI-collected deals and descriptions for Madison bars.
+- Crowd reporting (Low / Medium / High), automatic check-ins, and favoriting bars.
+- Creating, reordering, starting, tracking, and reviewing a bar crawl, including a cost and time summary.
+- Shared data across users so crowd reports, check-ins, and deals are visible to everyone.
 
 **Out of scope:**
 
-- Bars outside Madison.
+- Deals and AI descriptions for bars outside Madison (those bars still show with Google's photos, ratings, hours, and categories).
 - Ordering drinks, paying, buying cover, or skipping lines through the app.
 - Rideshare or transit booking.
 - Age/ID verification.
-- Direct messaging or a friends/social feed.
-- iOS version.
-
+- Direct messaging.
+- iOS version
 ## 2. Users
 
 **Target users:** UW–Madison students (21+) going out to bars around campus, State Street, and the Capitol area, mostly in groups and mostly on foot. They use the app on their phone right before and during a night out, often deciding on the spot where to go next.

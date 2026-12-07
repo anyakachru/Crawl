@@ -226,6 +226,9 @@ fun MapScreen(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { answers -> locationGranted = answers.values.any { it } || hasLocationPermission(context) }
 
+    // Where the map opens: you (if location is allowed), otherwise the closest bar
+    val whereYouAre = rememberCurrentLocation(enabled = locationGranted)
+
     // --- Live GPS, only while a crawl is started ---
     val myLocation = rememberCurrentLocation(enabled = crawlStarted && locationGranted)
     val firstBar = crawlBars.firstOrNull()
@@ -297,6 +300,7 @@ fun MapScreen(
                     ?.route?.path.orEmpty(),
                 currentStopBarId = activeStop?.let { crawlBars.getOrNull(it)?.id },
                 showMyLocation = locationGranted,
+                userLocation = whereYouAre,
                 isDarkTheme = isDarkTheme,
                 onPinClick = { barId -> mapScreenViewModel.selectBar(barId) },
                 onMapClick = { mapScreenViewModel.selectBar(null) },
@@ -440,11 +444,23 @@ private fun GoogleBarMap(
     isDarkTheme: Boolean,
     onPinClick: (barId: String) -> Unit,
     onMapClick: () -> Unit,
+    userLocation: LatLng? = null,
 ) {
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(MADISON_CENTER, 15f)
     }
     val crawlMode = stopNumbers.isNotEmpty()
+
+    // Open on the user, not Madison. Until we know where they are, use the closest bar (the list is
+    // sorted by distance from them). Only once per visit, so it never fights the user's panning.
+    var centeredOnUser by rememberSaveable { mutableStateOf(false) }
+    val closestBar = bars.firstOrNull()?.let { LatLng(it.latitude, it.longitude) }
+    LaunchedEffect(userLocation, closestBar, crawlMode) {
+        if (crawlMode || centeredOnUser) return@LaunchedEffect
+        val target = userLocation ?: closestBar ?: return@LaunchedEffect
+        cameraPositionState.position = CameraPosition.fromLatLngZoom(target, 15f)
+        if (userLocation != null) centeredOnUser = true
+    }
     val showLabels = crawlMode || cameraPositionState.position.zoom >= LABEL_MIN_ZOOM
 
     // Zoom to fit the crawl when My Crawl mode turns on, its stops change, or new directions load.
@@ -739,7 +755,7 @@ private fun MapHeader(barCount: Int, isPreviewMap: Boolean, modifier: Modifier =
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "Madison Bars · $barCount nearby",
+                text = "Bars · $barCount nearby",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )

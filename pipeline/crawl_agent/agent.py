@@ -8,7 +8,7 @@ from datetime import date, datetime, timezone
 from urllib.parse import urlparse
 
 from . import config
-from .llm import Extractor, GeminiQuotaError, city_of
+from .llm import BAR_CATEGORIES, Extractor, GeminiQuotaError, city_of
 from .places import BarSite
 from .scraper import (PoliteFetcher, all_site_links, find_deal_links, find_deal_media, find_social_links,
                       html_to_text, is_unreadable, other_site_links)
@@ -128,6 +128,42 @@ def _same_site(url: str, other: str | None) -> bool:
     return bool(other) and urlparse(url).netloc.removeprefix("www.") == urlparse(other).netloc.removeprefix("www.")
 
 
+# Google place type -> app category, used when Gemini can't answer (and added to its answer)
+TYPE_CATEGORIES = {
+    "sports_bar": "sports", "night_club": "dance", "dance_hall": "dance", "live_music_venue": "live_music",
+    "concert_hall": "live_music", "beer_garden": "patio",
+}
+
+
+def bar_profile(bar: BarSite, home_text: str, extractor, storage: Storage, stats: dict) -> dict:
+    """
+    {"description": one sentence, "categories": 1-3 of BAR_CATEGORIES} for every bar, so the app
+    can show and filter it. Gemini searches Google and reads the homepage (cached until the homepage
+    changes); Google's place types fill in if Gemini can't answer.
+    """
+    answer: dict = {}
+    if extractor is not None and hasattr(extractor, "describe_bar"):
+        text = home_text[:config.PROFILE_TEXT_CHARS]
+        key, kind = f"profile:{bar.place_id}", f"profile-{config.PROFILE_VERSION}"
+        fingerprint = storage.save_page(key, f"{bar.name}|{bar.address}|{','.join(bar.types)}|{text}")
+        cached = storage.get_extraction(key, fingerprint, extractor.model_name, kind)
+        if cached is not None:
+            stats["cache_hits"] += 1
+            answer = cached
+        else:
+            try:
+                answer = extractor.describe_bar(bar.name, bar.address, bar.types, text)
+                stats["llm_calls"] += 1
+                storage.save_extraction(key, fingerprint, extractor.model_name, kind, answer)
+            except Exception:   # a Gemini hiccup: fall back to Google's types
+                answer = {}
+    categories = [c for c in answer.get("categories") or [] if c in BAR_CATEGORIES]
+    categories += [TYPE_CATEGORIES[t] for t in bar.types if t in TYPE_CATEGORIES]
+    categories = list(dict.fromkeys(categories))[:3]
+    description = " ".join(str(answer.get("description") or "").split())[:200]
+    return {"description": description, "categories": categories}
+
+
 def gemini_pick_links(bar: BarSite, home_url: str, home_html: str, extractor, storage: Storage, stats: dict) -> list[str]:
     """Gemini picks the homepage links that lead to specials/events (cached until the links change)."""
     links = all_site_links(home_html, home_url)
@@ -190,6 +226,9 @@ def process_bar(
         "website": bar.website,
         "latitude": bar.latitude,
         "longitude": bar.longitude,
+        "hours": bar.hours,
+        "rating": bar.rating,
+        "rating_count": bar.rating_count,
         "status": "",
         "found_by": None,        # "website", "gemini_link_pick" or "gemini_web_search"
         "pages_checked": [],
@@ -373,6 +412,7 @@ def process_bar(
 
     result["deals"] = dedupe(all_deals)
     result["events"] = dedupe_events(all_events)
+    result["_home_text"] = html_to_text(home[1]) if home else ""   # for the bar's description (not saved)
     if extractor is None:
         result["status"] = "fetched_only" if reached_any else ("no_website" if not sources else "blocked_or_unreachable")
     elif found_something():
@@ -400,11 +440,14 @@ def run_agent(
         log(f"[{i}/{len(bars)}] {bar.name} ...")
         try:
             r = process_bar(bar, fetcher, extractor, storage, stats, today)
+            r.update(bar_profile(bar, r.pop("_home_text", ""), extractor, storage, stats))
         except Exception as e:  # one bad site or API hiccup shouldn't stop the whole run
             r = {"place_id": bar.place_id, "name": bar.name, "address": bar.address, "website": bar.website,
-                 "latitude": bar.latitude, "longitude": bar.longitude,
+                 "latitude": bar.latitude, "longitude": bar.longitude, "hours": bar.hours,
+                 "rating": bar.rating, "rating_count": bar.rating_count,
                  "status": f"error: {e}", "pages_checked": [], "media_checked": [], "sources_used": [], "found_by": None, "deals": [], "events": [],
                  "socials": {}, "dropped": []}
+            r.update(bar_profile(bar, "", None, storage, stats))
         how = {"gemini_link_pick": " (Gemini picked the page)",
                "gemini_web_search": " (found with Google search)"}.get(r.get("found_by"), "")
         log(f"      {r['status']}: {len(r['deals'])} deals, {len(r['events'])} events, "

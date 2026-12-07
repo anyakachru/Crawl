@@ -42,7 +42,7 @@ fun CrawlApp(
 
     // Ask for location once, so the bar list shows bars near the user and the
     // Map can show where you are. If they say no, the app shows downtown Madison bars.
-    AskForLocationPermission(onGranted = barsViewModel::refreshBars)
+    AskForLocationPermission(onGranted = { barsViewModel.refreshBars() })
 
     // Automatic check-ins (BarPresence.kt): ask once, then feed GPS to the
     // view model while the app is on screen. Never runs in the background.
@@ -52,7 +52,8 @@ fun CrawlApp(
     }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val appOnScreen = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
-    val location = rememberCurrentLocation(enabled = shareCheckIns == true && appOnScreen)
+    // Used to reload bars when the user is far from them; check-ins only happen if sharing is on.
+    val location = rememberCurrentLocation(enabled = appOnScreen)
     LaunchedEffect(location) {
         location?.let { barsViewModel.onUserLocation(it.latitude, it.longitude) }
     }

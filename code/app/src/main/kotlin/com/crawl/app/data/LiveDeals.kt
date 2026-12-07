@@ -199,7 +199,50 @@ data class StoredBar(
     val latitude: Double,
     val longitude: Double,
     val checkedAt: String,   // when the pipeline last saw it, e.g. "2026-12-01T14:05:00+00:00"
+    val description: String = "",                    // one sentence from Gemini
+    val categories: List<BarCategory> = emptyList(), // e.g. [SPORTS, ROOFTOP]
+    val weeklyHours: List<String> = emptyList(),     // Google's week, e.g. "Monday: 11:00 AM – 2:00 AM"
+    val rating: Double = 0.0,                        // Google's stars, e.g. 3.8
+    val reviewCount: Int = 0,                        // how many Google reviews, e.g. 13
 )
+
+/** Today's line from Google's week: "Friday: 11:00 AM – 2:00 AM" -> "11:00 AM – 2:00 AM" (null if missing). */
+fun todaysHoursFrom(weeklyHours: List<String>, today: DayOfWeek = LocalDate.now().dayOfWeek): String? {
+    val dayName = today.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.US)
+    return weeklyHours.firstOrNull { it.startsWith("$dayName:", ignoreCase = true) }
+        ?.substringAfter(":")?.trim()?.takeIf { it.isNotEmpty() }
+}
+
+/** "sports" -> SPORTS, "live_music" -> LIVE_MUSIC (the pipeline's names); unknown names are skipped. */
+fun barCategoriesFrom(keys: List<String>): List<BarCategory> =
+    keys.mapNotNull { key -> BarCategory.entries.firstOrNull { it.name.equals(key, ignoreCase = true) } }.distinct()
+
+/**
+ * [bar] with the description and categories the pipeline wrote for it (matched by id or name).
+ * The pipeline's categories replace the app's guesses (MockData or Google's types) when it has some.
+ */
+fun withStoredDetails(bar: Bar, stored: List<StoredBar>): Bar {
+    val name = simplifyName(bar.name)
+    val match = stored.firstOrNull { it.barId == bar.id }
+        ?: stored.firstOrNull { namesMatch(name, simplifyName(it.name)) }
+    val categories = match?.categories?.takeIf { it.isNotEmpty() } ?: bar.categories
+    val description = match?.description?.takeIf { it.isNotBlank() } ?: bar.description
+    // Google's live hours win; the pipeline's saved hours fill in when the app's search had none
+    val hours = if (bar.hours.isBlank() || bar.hours == "Hours unavailable") {
+        match?.let { todaysHoursFrom(it.weeklyHours) } ?: bar.hours
+    } else {
+        bar.hours
+    }
+    // Same for Google's star rating
+    val useSavedRating = bar.reviewCount == 0 && (match?.reviewCount ?: 0) > 0
+    return bar.copy(
+        categories = categories,
+        description = description,
+        hours = hours,
+        rating = if (useSavedRating) match!!.rating else bar.rating,
+        reviewCount = if (useSavedRating) match!!.reviewCount else bar.reviewCount,
+    )
+}
 
 /**
  * Stored bars that [have] doesn't include yet (matched by id or name, like deals), and that the

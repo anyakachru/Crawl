@@ -62,4 +62,6 @@ LLM_TIMEOUT_SECONDS = 180            # newer models can take a while to answer
 LLM_SECONDS_BETWEEN_CALLS = 4.0      # space out Gemini calls to stay under free-tier limits
 
 # Bump this when you change the LLM prompt, so cached answers are redone.
+PROFILE_VERSION = "1"   # bump if you change the bar description/category prompt
+PROFILE_TEXT_CHARS = 4000   # how much of the bar's homepage Gemini reads to describe it
 PROMPT_VERSION = "6"   # 6 = one deal per price, price at the start of the title

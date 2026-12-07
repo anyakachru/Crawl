@@ -29,6 +29,9 @@ import com.crawl.app.data.crowdLevelFromReports
 import com.crawl.app.data.recentReportCount
 import com.crawl.app.data.headcountsByBar
 import com.crawl.app.data.UserRepository
+import com.crawl.app.data.METERS_PER_MILE
+import com.crawl.app.data.distanceMeters
+import com.google.android.gms.maps.model.LatLng
 import com.cs407.crawl.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -81,8 +84,10 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     private var favoritesJob: Job? = null
     private var crawlsJob: Job? = null
 
-    // Base bar data from Places or MockData
-    private val _baseBars = MutableStateFlow(MockData.bars)
+    // Base bar data from Places or MockData. With live data we start empty (not the Madison sample
+    // bars), so nobody outside Madison sees Madison bars while their own bars load.
+    private val startingBars = if (isUsingLiveData) emptyList() else MockData.bars
+    private val _baseBars = MutableStateFlow(startingBars)
 
     // "Report Crowd" taps from the last hour, from Firestore.
     private val _recentReports = MutableStateFlow<List<LiveCrowdReport>>(emptyList())
@@ -127,7 +132,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
                 waitMinutes = level?.let(::estimatedWaitMinutes) ?: 0,
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, MockData.bars)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, startingBars)
 
     // Whether the user agreed to share automatic check-ins. null = we haven't asked yet.
     private val checkInPrefs = application.getSharedPreferences("crawl_settings", android.content.Context.MODE_PRIVATE)
@@ -206,18 +211,26 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Loads the bar list. Runs at startup and again after the user allows location. */
-    fun refreshBars() {
+    // Where the bars on screen were searched around. When the user turns out to be far from it
+    // (the phone's first location was stale, or they moved), the bars are searched again around them.
+    private var barsCenter: LatLng? = null
+
+    /** Loads the bar list. Runs at startup, after the user allows location, and when they're far from the bars. */
+    fun refreshBars(near: LatLng? = null) {
+        if (near != null) barsCenter = near
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             try {
-                val loaded = source.loadBars()
+                val loaded = source.loadBars(near)
+                if (near == null) barsCenter = (source as? PlacesBarSource)?.loadedAround
                 if (loaded.isNotEmpty()) _baseBars.value = loaded
+                else if (_baseBars.value.isEmpty()) _baseBars.value = MockData.bars // nothing found anywhere
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Usually a bad/missing API key or no internet. Keep the mock bars.
+                // Usually a bad/missing API key or no internet. Fall back to the mock bars.
                 Log.w(TAG, "Couldn't load bars, using mock data instead", e)
+                if (_baseBars.value.isEmpty()) _baseBars.value = MockData.bars
             }
         }
     }
@@ -287,6 +300,7 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
      * minutes, and out again when they leave. Signed-out users aren't counted.
      */
     fun onUserLocation(lat: Double, lng: Double) {
+        reloadIfFarFromBars(lat, lng)
         if (_shareCheckIns.value != true) return
         val uid = authRepository.currentUser?.uid ?: return
         val barId = barUserIsAt(lat, lng, _baseBars.value, presenceTracker.checkedInBarId)
@@ -295,6 +309,16 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
             PresenceAction.CheckOut -> presenceRepository.checkOut(uid)
             PresenceAction.Nothing -> Unit
         }
+    }
+
+    /** The bars shown were searched somewhere else (e.g. Madison while the user is in Champaign): search here. */
+    private fun reloadIfFarFromBars(lat: Double, lng: Double) {
+        if (!isUsingLiveData) return
+        val center = barsCenter ?: return // the first search hasn't worked out where it is yet
+        if (distanceMeters(center.latitude, center.longitude, lat, lng) < RELOAD_DISTANCE_METERS) return
+        // Clear the far-away bars so Browse says "Finding bars near you…" (not mid-crawl, so stops don't vanish)
+        if (_crawlBarIds.value.isEmpty()) _baseBars.value = emptyList()
+        refreshBars(LatLng(lat, lng))
     }
 
     fun getBar(barId: String): Bar? = bars.value.find { it.id == barId }
@@ -570,6 +594,9 @@ class BarsViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
         private const val TAG = "BarsViewModel"
         private const val KEY_SHARE_CHECK_INS = "share_check_ins"
+
+        // Search for bars again once the user is this far from where the bars on screen were found.
+        private const val RELOAD_DISTANCE_METERS = 2 * METERS_PER_MILE
 
         /** Rough line wait to show after a crowd report. */
         fun estimatedWaitMinutes(level: CrowdLevel): Int = when (level) {

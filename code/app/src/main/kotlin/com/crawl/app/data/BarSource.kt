@@ -1,5 +1,7 @@
 package com.crawl.app.data
 
+import com.google.android.gms.maps.model.LatLng
+
 /*
  * BarSource.kt
  *
@@ -16,8 +18,8 @@ package com.crawl.app.data
 // many photos load) and help me debug what was already here.
 interface BarSource {
 
-    /** Loads every bar the app should show. */
-    suspend fun loadBars(): List<Bar>
+    /** Loads every bar the app should show, around [near] if given (otherwise wherever the user is). */
+    suspend fun loadBars(near: LatLng? = null): List<Bar>
 
     /** Up to [max] photo URLs for one bar. Empty -> the UI shows placeholders. */
     suspend fun loadPhotoUrls(barId: String, max: Int = 5): List<String>
@@ -25,7 +27,7 @@ interface BarSource {
 
 class MockBarSource : BarSource {
 
-    override suspend fun loadBars(): List<Bar> = MockData.bars
+    override suspend fun loadBars(near: LatLng?): List<Bar> = MockData.bars
 
     override suspend fun loadPhotoUrls(barId: String, max: Int): List<String> =
         MockData.getBar(barId)?.imageUrls.orEmpty().take(max)

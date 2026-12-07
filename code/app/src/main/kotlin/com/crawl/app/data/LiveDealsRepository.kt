@@ -53,7 +53,20 @@ private fun DocumentSnapshot.toStoredBar(): StoredBar? {
     val latitude = getDouble("latitude") ?: return null
     val longitude = getDouble("longitude") ?: return null
     val name = getString("name") ?: return null
-    return StoredBar(id, name, getString("address").orEmpty(), latitude, longitude, getString("checked_at").orEmpty())
+    val categoryKeys = (get("categories") as? List<*>)?.filterIsInstance<String>().orEmpty()
+    return StoredBar(
+        barId = id,
+        name = name,
+        address = getString("address").orEmpty(),
+        latitude = latitude,
+        longitude = longitude,
+        checkedAt = getString("checked_at").orEmpty(),
+        description = getString("description").orEmpty(),
+        categories = barCategoriesFrom(categoryKeys),
+        weeklyHours = (get("hours") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+        rating = getDouble("rating") ?: 0.0,
+        reviewCount = getLong("rating_count")?.toInt() ?: 0,
+    )
 }
 
 private fun DocumentSnapshot.toBarSocials(): BarSocials? {
